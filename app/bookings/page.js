@@ -1,0 +1,67 @@
+"use client";
+
+import Link from "next/link";
+import { useStore } from "@/components/StoreProvider";
+import StatusPill from "@/components/StatusPill";
+import { batches, getTeacher, formatINR, formatDate, batchSessions } from "@/lib/data";
+
+export default function BookingsPage() {
+  const { bookings, attendance, cancelBooking } = useStore();
+
+  return (
+    <>
+      <section className="page-head">
+        <div className="container">
+          <span className="eyebrow light">My bookings</span>
+          <h1>Your music journey</h1>
+          <p>All the batches you have booked, with schedule, attendance and payment status.</p>
+        </div>
+      </section>
+      <section className="container section-sm">
+        {bookings.length === 0 ? (
+          <div className="empty card">
+            No bookings yet. <Link href="/batches" className="link">Browse batches →</Link>
+          </div>
+        ) : (
+          <div className="stack">
+            {bookings.map((bk) => {
+              const batch = batches.find((b) => b.id === bk.batchId);
+              const t = getTeacher(batch.teacherId);
+              const marks = Object.values(attendance[bk.id] || {});
+              const present = marks.filter((m) => m === "present").length;
+              const pct = marks.length ? Math.round((present / marks.length) * 100) : null;
+              const sessions = batchSessions(batch);
+              const inactive = bk.status === "Cancelled" || bk.status === "Refunded";
+              return (
+                <div key={bk.id} className={`card booking-row ${inactive ? "dim" : ""}`}>
+                  <span className="avatar lg" style={{ background: t.gradient }}>{t.emoji}</span>
+                  <div className="grow">
+                    <div className="row-gap">
+                      <h3 className="m0">{batch.title}</h3>
+                      <StatusPill status={bk.status} />
+                    </div>
+                    <div className="muted small">
+                      {bk.student} · with {t.name} · {batch.days}, {batch.time} · {batch.mode}
+                    </div>
+                    <div className="muted small">
+                      {bk.id} · {sessions.length} sessions, {formatDate(sessions[0])} – {formatDate(sessions[sessions.length - 1])}
+                    </div>
+                  </div>
+                  <div className="booking-stats">
+                    <div><span className="muted small">Attendance</span><strong>{pct === null ? "—" : pct + "%"}</strong></div>
+                    <div><span className="muted small">Amount</span><strong>{formatINR(bk.amount)}</strong></div>
+                  </div>
+                  {!inactive && (
+                    <button className="btn btn-ghost btn-sm" onClick={() => confirm("Cancel this booking?") && cancelBooking(bk.id)}>
+                      Cancel
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    </>
+  );
+}
