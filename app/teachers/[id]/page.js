@@ -5,7 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import BatchCard from "@/components/BatchCard";
 import BookingModal from "@/components/BookingModal";
-import { getTeacher, getTeacherStats, batches, formatINR } from "@/lib/data";
+import { getTeacher, getTeacherStats, getInitials, batches, formatINR } from "@/lib/data";
 
 export default function TeacherProfile({ params }) {
   const { id } = use(params);
@@ -17,15 +17,17 @@ export default function TeacherProfile({ params }) {
 
   return (
     <>
-      <section className="profile-hero" style={{ background: t.gradient }}>
-        <div className="container profile-inner">
+      <section className="profile-hero">
+        <div className="container">
           <Link href="/teachers" className="back">← All teachers</Link>
           <div className="profile-main">
-            <div className="profile-avatar">{t.emoji}</div>
+            <div className="avatar-circle xl" style={{ background: t.color || "var(--accent)" }}>
+              {getInitials(t.name)}
+            </div>
             <div>
-              <span className="pill pill-light">{t.instrument} teacher</span>
+              <span className="badge badge-soft">{t.instrument} teacher</span>
               <h1>{t.name}</h1>
-              <p className="profile-sub">★ {rating.toFixed(1)} ({count} reviews) · {t.experience} years · {t.languages.join(", ")}</p>
+              <p className="profile-sub">{rating.toFixed(1)} / 5 ({count} reviews) · {t.experience} years · {t.languages.join(", ")}</p>
             </div>
           </div>
         </div>
@@ -33,7 +35,7 @@ export default function TeacherProfile({ params }) {
 
       <section className="container section-sm profile-grid">
         <div className="stack">
-          <div className="card card-body">
+          <div className="panel card-body">
             <h2 className="h3">About</h2>
             <p className="muted">{t.bio}</p>
             <div className="tags">{t.specialties.map((s) => <span key={s} className="tag">{s}</span>)}</div>
@@ -45,15 +47,15 @@ export default function TeacherProfile({ params }) {
               <div className="grid grid-2">
                 {myBatches.map((b) => <BatchCard key={b.id} batch={b} onBook={setBooking} />)}
               </div>
-            ) : <div className="empty card">No open batches right now.</div>}
+            ) : <div className="empty panel">No open batches right now.</div>}
           </div>
 
-          <div className="card card-body">
+          <div className="panel card-body">
             <h2 className="h3">Student reviews</h2>
             <div className="reviews">
               {reviews.map((r) => (
                 <div key={r.name} className="review">
-                  <div className="row-between"><strong>{r.name}</strong><span className="rating">{"★".repeat(r.stars)}</span></div>
+                  <div className="row-between"><strong>{r.name}</strong><span className="rating-text">{r.stars} / 5</span></div>
                   <p className="muted small">{r.text}</p>
                 </div>
               ))}
@@ -61,7 +63,7 @@ export default function TeacherProfile({ params }) {
           </div>
         </div>
 
-        <aside className="card card-body side">
+        <aside className="panel card-body side">
           <div className="muted small">Per session</div>
           <div className="big-num">{formatINR(t.price)}</div>
           <ul className="facts">

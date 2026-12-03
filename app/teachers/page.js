@@ -2,7 +2,7 @@
 
 import { Suspense, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import TeacherCard from "@/components/TeacherCard";
+import TeacherRow from "@/components/TeacherRow";
 import { teachers, instruments, getTeacherStats } from "@/lib/data";
 
 function TeachersInner() {
@@ -12,7 +12,7 @@ function TeachersInner() {
   const [sort, setSort] = useState("rating");
 
   const list = useMemo(() => {
-    let l = teachers.filter(
+    const l = teachers.filter(
       (t) =>
         (instrument === "All" || t.instrument === instrument) &&
         (t.name + t.instrument + t.specialties.join(" ")).toLowerCase().includes(q.toLowerCase())
@@ -29,13 +29,12 @@ function TeachersInner() {
     <>
       <section className="page-head">
         <div className="container">
-          <span className="eyebrow light">Teacher profiles</span>
-          <h1>Meet our music teachers</h1>
-          <p>Hand-picked, experienced and loved by students.</p>
+          <h1>Music teachers</h1>
+          <p>Browse teachers by instrument, fee per session and student rating.</p>
         </div>
       </section>
       <section className="container section-sm">
-        <div className="toolbar card">
+        <div className="toolbar panel">
           <input className="search" placeholder="Search by name, instrument or style…" value={q} onChange={(e) => setQ(e.target.value)} />
           <select value={sort} onChange={(e) => setSort(e.target.value)}>
             <option value="rating">Top rated</option>
@@ -49,11 +48,11 @@ function TeachersInner() {
           ))}
         </div>
         {list.length ? (
-          <div className="grid grid-3">
-            {list.map((t) => <TeacherCard key={t.id} t={t} />)}
+          <div className="panel teacher-list">
+            {list.map((t) => <TeacherRow key={t.id} t={t} />)}
           </div>
         ) : (
-          <div className="empty card">No teachers match your search.</div>
+          <div className="empty panel">No teachers match your search.</div>
         )}
       </section>
     </>

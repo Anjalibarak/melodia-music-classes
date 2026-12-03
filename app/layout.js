@@ -28,7 +28,7 @@ export default function RootLayout({ children }) {
                 <Link href="/dashboard">Payments</Link>
               </div>
             </div>
-            <div className="container footer-copy">© 2026 Melodia Music Academy. Made with React & Next.js.</div>
+            <div className="container footer-copy">© 2026 Melodia Music Academy.</div>
           </footer>
         </StoreProvider>
       </body>

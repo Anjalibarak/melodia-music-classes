@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useStore } from "@/components/StoreProvider";
 import StatusPill from "@/components/StatusPill";
-import { batches, getTeacher, formatINR, formatDate, batchSessions } from "@/lib/data";
+import { batches, getTeacher, getInitials, formatINR, formatDate, batchSessions } from "@/lib/data";
 
 export default function BookingsPage() {
   const { bookings, attendance, cancelBooking, studentEmail, setStudentEmail } = useStore();
@@ -16,13 +16,12 @@ export default function BookingsPage() {
     <>
       <section className="page-head">
         <div className="container">
-          <span className="eyebrow light">My bookings</span>
-          <h1>Your music journey</h1>
+          <h1>My bookings</h1>
           <p>All the batches you have booked, with schedule, attendance and payment status.</p>
         </div>
       </section>
       <section className="container section-sm">
-        <div className="toolbar card">
+        <div className="toolbar panel">
           <label className="filter grow">
             <span>Enter the email you booked with</span>
             <input
@@ -41,11 +40,11 @@ export default function BookingsPage() {
         </div>
 
         {!cleanEmail ? (
-          <div className="empty card">
+          <div className="empty panel">
             Enter the email you used while booking to view your batches.
           </div>
         ) : mine.length === 0 ? (
-          <div className="empty card">
+          <div className="empty panel">
             No bookings found for <strong>{studentEmail}</strong>. <Link href="/batches" className="link">Browse batches →</Link>
           </div>
         ) : (
@@ -59,8 +58,10 @@ export default function BookingsPage() {
               const sessions = batchSessions(batch);
               const inactive = bk.status === "Cancelled" || bk.status === "Refunded";
               return (
-                <div key={bk.id} className={`card booking-row ${inactive ? "dim" : ""}`}>
-                  <span className="avatar lg" style={{ background: t.gradient }}>{t.emoji}</span>
+                <div key={bk.id} className={`panel booking-row ${inactive ? "dim" : ""}`}>
+                  <span className="avatar-circle" style={{ background: t.color || "var(--accent)" }}>
+                    {getInitials(t.name)}
+                  </span>
                   <div className="grow">
                     <div className="row-gap">
                       <h3 className="m0">{batch.title}</h3>

@@ -35,7 +35,6 @@ export default function DashboardPage() {
     <>
       <section className="page-head">
         <div className="container">
-          <span className="eyebrow light">Payment dashboard</span>
           <h1>Payments & fees</h1>
           <p>Track collections, pending dues and refunds across all batches.</p>
         </div>
@@ -43,36 +42,36 @@ export default function DashboardPage() {
 
       <section className="container section-sm">
         <div className="grid grid-4 stat-grid">
-          <Kpi label="Total collected" value={formatINR(collected)} tone="blue" icon="💰" />
-          <Kpi label="Pending dues" value={formatINR(pending)} tone="purple" icon="⏳" />
-          <Kpi label="Refunded" value={formatINR(refunded)} tone="light" icon="↩️" />
-          <Kpi label="Bookings" value={rows.length} tone="light" icon="🧾" />
+          <Kpi label="Total collected" value={formatINR(collected)} tone="accent" />
+          <Kpi label="Pending dues" value={formatINR(pending)} tone="warn" />
+          <Kpi label="Refunded" value={formatINR(refunded)} tone="light" />
+          <Kpi label="Bookings" value={rows.length} tone="light" />
         </div>
 
         <div className="dash-grid">
-          <div className="card card-body">
+          <div className="panel card-body">
             <h2 className="h3">Revenue by teacher</h2>
             <div className="bars">
               {byTeacher.map(({ t, total }) => (
                 <div key={t.id} className="bar-row">
-                  <span className="bar-label">{t.emoji} {t.name.split(" ")[0]}</span>
+                  <span className="bar-label">{t.name.split(" ")[0]}</span>
                   <div className="bar-track"><div className="bar-fill" style={{ width: `${(total / max) * 100}%` }} /></div>
                   <span className="bar-val">{formatINR(total)}</span>
                 </div>
               ))}
             </div>
           </div>
-          <div className="card card-body">
+          <div className="panel card-body">
             <h2 className="h3">Collection rate</h2>
             <Donut paid={collected} pending={pending} />
             <div className="legend">
-              <span><i className="dot dot-blue" /> Paid</span>
-              <span><i className="dot dot-purple" /> Pending</span>
+              <span><i className="dot dot-accent" /> Paid</span>
+              <span><i className="dot dot-muted" /> Pending</span>
             </div>
           </div>
         </div>
 
-        <div className="card">
+        <div className="panel">
           <div className="card-body row-between wrap">
             <h2 className="h3 m0">Transactions</h2>
             <div className="chips m0">
@@ -110,7 +109,9 @@ export default function DashboardPage() {
             </table>
           </div>
         </div>
-        <button className="btn btn-ghost btn-sm" onClick={() => confirm("Reset all demo data?") && reset()}>Reset demo data</button>
+        <div>
+          <button className="btn btn-ghost btn-sm" onClick={() => confirm("Reset all demo data?") && reset()}>Reset demo data</button>
+        </div>
       </section>
 
       {receipt && (
@@ -138,10 +139,9 @@ export default function DashboardPage() {
   );
 }
 
-function Kpi({ label, value, tone, icon }) {
+function Kpi({ label, value, tone }) {
   return (
     <div className={`card stat kpi-${tone}`}>
-      <span className="stat-icon">{icon}</span>
       <div>
         <div className="small kpi-label">{label}</div>
         <div className="stat-value">{value}</div>
@@ -157,9 +157,9 @@ function Donut({ paid, pending }) {
   return (
     <div className="donut">
       <svg viewBox="0 0 140 140">
-        <circle cx="70" cy="70" r={r} fill="none" stroke="#8b5cf6" strokeWidth="18" />
-        <circle cx="70" cy="70" r={r} fill="none" stroke="#2563eb" strokeWidth="18"
-          strokeDasharray={`${(pct / 100) * c} ${c}`} strokeLinecap="round" transform="rotate(-90 70 70)" />
+        <circle cx="70" cy="70" r={r} fill="none" stroke="#e5e7eb" strokeWidth="18" />
+        <circle cx="70" cy="70" r={r} fill="none" stroke="#0f766e" strokeWidth="18"
+          strokeDasharray={`${(pct / 100) * c} ${c}`} transform="rotate(-90 70 70)" />
       </svg>
       <div className="donut-label"><strong>{pct}%</strong><span className="muted small">collected</span></div>
     </div>

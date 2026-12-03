@@ -74,11 +74,11 @@ export default function BookingModal({ batch, onClose }) {
           ))}
         </div>
 
-        <div className="modal-summary" style={{ background: t.gradient }}>
+        <div className="modal-summary">
           <div>
-            <div className="small" style={{ opacity: 0.85 }}>{t.emoji} {t.instrument} · {batch.level}</div>
+            <div className="small muted">{t.instrument} · {batch.level}</div>
             <h3>{batch.title}</h3>
-            <div className="small" style={{ opacity: 0.9 }}>with {t.name} · {batch.days}, {batch.time}</div>
+            <div className="small muted">with {t.name} · {batch.days}, {batch.time}</div>
           </div>
         </div>
 

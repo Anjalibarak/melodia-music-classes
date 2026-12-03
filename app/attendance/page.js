@@ -43,13 +43,12 @@ export default function AttendancePage() {
     <>
       <section className="page-head">
         <div className="container">
-          <span className="eyebrow light">Attendance</span>
           <h1>Attendance register</h1>
-          <p>Mark students present or absent for past or today&apos;s sessions. Click a cell to cycle: blank → ✓ present → ✕ absent → blank.</p>
+          <p>Click a cell to cycle: blank → P (present) → A (absent) → blank. Future dates are locked.</p>
         </div>
       </section>
       <section className="container section-sm">
-        <div className="toolbar card">
+        <div className="toolbar panel">
           <label className="filter grow">
             <span>Batch</span>
             <select value={batchId} onChange={(e) => setBatchId(e.target.value)}>
@@ -60,14 +59,14 @@ export default function AttendancePage() {
           </label>
         </div>
 
-        <div className="grid grid-4 stat-grid">
-          <Stat label="Students" value={roster.length} icon="👥" />
-          <Stat label="Sessions held" value={`${sessionsHeld}/${sessions.length}`} icon="📅" />
-          <Stat label="Avg attendance" value={overall + "%"} icon="📈" />
-          <Stat label="Teacher" value={t.name.split(" ")[0]} icon={t.emoji} />
+        <div className="summary-strip panel">
+          <div><span className="muted small">Students</span><strong>{roster.length}</strong></div>
+          <div><span className="muted small">Sessions held</span><strong>{sessionsHeld}/{sessions.length}</strong></div>
+          <div><span className="muted small">Avg attendance</span><strong>{overall}%</strong></div>
+          <div><span className="muted small">Teacher</span><strong>{t.name}</strong></div>
         </div>
 
-        <div className="card table-wrap">
+        <div className="panel table-wrap">
           <table className="att-table">
             <thead>
               <tr>
@@ -104,7 +103,7 @@ export default function AttendancePage() {
                             title={isFuture ? "Future session cannot be marked yet" : "Click to cycle attendance"}
                             aria-label={`${r.name} ${d} ${isFuture ? "future" : v || "unmarked"}`}
                           >
-                            {v === "present" ? "✓" : v === "absent" ? "✕" : ""}
+                            {v === "present" ? "P" : v === "absent" ? "A" : ""}
                           </button>
                         </td>
                       );
@@ -126,17 +125,5 @@ export default function AttendancePage() {
         <p className="muted small">Students below 75% attendance are highlighted in red. Future dates are disabled.</p>
       </section>
     </>
-  );
-}
-
-function Stat({ label, value, icon }) {
-  return (
-    <div className="card stat">
-      <span className="stat-icon">{icon}</span>
-      <div>
-        <div className="muted small">{label}</div>
-        <div className="stat-value">{value}</div>
-      </div>
-    </div>
   );
 }

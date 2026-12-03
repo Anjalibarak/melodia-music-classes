@@ -1,137 +1,118 @@
+"use client";
+
 import Link from "next/link";
-import TeacherCard from "@/components/TeacherCard";
-import { teachers } from "@/lib/data";
-
-const features = [
-  { icon: "👩‍🏫", title: "Teacher profiles", text: "Browse verified teachers, their experience, specialties, ratings and fees before you book." },
-  { icon: "📚", title: "Batch booking", text: "Join small group batches with fixed schedules. See live seat availability and book in seconds." },
-  { icon: "✅", title: "Attendance", text: "Every session is tracked. See attendance percentage and class history for each batch." },
-  { icon: "💳", title: "Payment dashboard", text: "Track paid and pending fees, download receipts and settle dues from one dashboard." },
-];
-
-const instrumentsRow = [
-  ["🎹", "Piano"], ["🎸", "Guitar"], ["🎻", "Violin"], ["🎤", "Vocals"], ["🥁", "Drums"], ["🪈", "Flute"],
-];
+import { useState } from "react";
+import TeacherRow from "@/components/TeacherRow";
+import BookingModal from "@/components/BookingModal";
+import { useStore } from "@/components/StoreProvider";
+import { batches, teachers, instruments, getTeacher, formatDate, formatINR } from "@/lib/data";
 
 export default function Home() {
+  const { seatsTaken } = useStore();
+  const [booking, setBooking] = useState(null);
+
+  const today = new Date().toISOString().slice(0, 10);
+  const upcomingBatches = [...batches]
+    .filter((b) => b.start >= today)
+    .sort((a, b) => a.start.localeCompare(b.start))
+    .slice(0, 3);
+
+  const openSeats = batches.reduce(
+    (sum, b) => sum + Math.max(0, b.seats - seatsTaken(b.id)),
+    0
+  );
+
   return (
     <>
-      <section className="hero">
-        <div className="hero-glow" />
-        <div className="container hero-inner">
-          <div className="hero-copy">
-            <span className="eyebrow">🎶 Live music classes · Online & in-studio</span>
-            <h1>
-              Find your sound with <span className="grad-text">expert music teachers</span>
-            </h1>
-            <p className="lead">
-              Book instrument learning sessions in small batches. Track attendance, manage payments and grow from your
-              first note to your first stage performance.
-            </p>
-            <div className="row-gap">
-              <Link href="/batches" className="btn btn-primary btn-lg">Explore batches</Link>
-              <Link href="/teachers" className="btn btn-white btn-lg">Meet the teachers</Link>
-            </div>
-            <div className="hero-stats">
-              <div><strong>1,600+</strong><span>Students</span></div>
-              <div><strong>6</strong><span>Instruments</span></div>
-              <div><strong>4.9★</strong><span>Avg. rating</span></div>
-            </div>
+      <section className="hero-plain">
+        <div className="container">
+          <h1>Melodia music classes</h1>
+          <p className="lead">
+            Small-group instrument batches with fixed weekly schedules, attendance tracking and fee management.
+          </p>
+          <div className="row-gap">
+            <Link href="/batches" className="btn btn-primary">Explore batches</Link>
+            <Link href="/teachers" className="btn btn-outline">Browse teachers</Link>
           </div>
-          <div className="hero-art">
-            <div className="hero-card float-a">
-              <span className="avatar lg" style={{ background: teachers[0].gradient }}>🎹</span>
-              <div>
-                <strong>Piano Foundations</strong>
-                <div className="small muted">Mon · Wed · 5:00 PM</div>
-              </div>
-              <span className="pill pill-ok">3 seats left</span>
-            </div>
-            <div className="hero-card float-b">
-              <div className="small muted">Attendance this month</div>
-              <div className="big-num">92%</div>
-              <div className="progress"><div style={{ width: "92%" }} /></div>
-            </div>
-            <div className="hero-card float-c">
-              <span className="success-dot">✓</span>
-              <div>
-                <strong>Payment received</strong>
-                <div className="small muted">₹9,600 · via UPI</div>
-              </div>
-            </div>
-            <div className="hero-disc">♫</div>
+          <div className="hero-counts">
+            <span><strong>{teachers.length}</strong> teachers</span>
+            <span><strong>{batches.length}</strong> batches</span>
+            <span><strong>{instruments.length - 1}</strong> instruments</span>
+            <span><strong>{openSeats}</strong> open seats</span>
           </div>
         </div>
       </section>
 
-      <section className="container instruments-strip">
-        {instrumentsRow.map(([e, n]) => (
-          <Link key={n} href={`/teachers?instrument=${n}`} className="instrument-chip">
-            <span>{e}</span>{n}
-          </Link>
-        ))}
-      </section>
-
-      <section className="section container">
-        <div className="section-head">
-          <span className="eyebrow">Everything in one place</span>
-          <h2>Built for students, parents and teachers</h2>
-        </div>
-        <div className="grid grid-4">
-          {features.map((f) => (
-            <div key={f.title} className="card feature">
-              <div className="feature-icon">{f.icon}</div>
-              <h3>{f.title}</h3>
-              <p className="muted">{f.text}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="section container">
-        <div className="section-head row-between wrap">
+      <section className="container section-block">
+        <div className="row-between wrap section-head-sm">
           <div>
-            <span className="eyebrow">Top rated</span>
-            <h2>Learn from the best</h2>
+            <h2>Upcoming batches</h2>
+            <p className="muted small m0">Next three batches sorted by start date.</p>
           </div>
-          <Link href="/teachers" className="btn btn-outline">All teachers →</Link>
+          <Link href="/batches" className="link">Full timetable →</Link>
         </div>
-        <div className="grid grid-3">
-          {teachers.slice(0, 3).map((t) => (
-            <TeacherCard key={t.id} t={t} />
-          ))}
+        <div className="panel table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Batch</th>
+                <th>Teacher</th>
+                <th>Schedule</th>
+                <th>Starts</th>
+                <th>Seats left</th>
+                <th>Fee</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {upcomingBatches.map((b) => {
+                const t = getTeacher(b.teacherId);
+                const left = Math.max(0, b.seats - seatsTaken(b.id));
+                const full = left <= 0;
+                return (
+                  <tr key={b.id}>
+                    <td>
+                      <strong>{b.title}</strong>
+                      <div className="muted small">{b.level} · {b.mode}</div>
+                    </td>
+                    <td>{t.name} ({t.instrument})</td>
+                    <td>{b.days} · {b.time}</td>
+                    <td className="nowrap">{formatDate(b.start)}</td>
+                    <td className="nowrap">
+                      <span className={full ? "text-danger" : "text-ok"}>
+                        {full ? "Full" : `${left}/${b.seats}`}
+                      </span>
+                    </td>
+                    <td className="nowrap"><strong>{formatINR(b.fee)}</strong></td>
+                    <td className="nowrap">
+                      <button className="btn btn-primary btn-xs" disabled={full} onClick={() => setBooking(b)}>
+                        {full ? "Batch full" : "Book batch"}
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       </section>
 
-      <section className="section container">
-        <div className="section-head center">
-          <span className="eyebrow">How it works</span>
-          <h2>Start learning in 3 simple steps</h2>
-        </div>
-        <div className="grid grid-3 steps-grid">
-          {[
-            ["1", "Pick a teacher", "Compare profiles, read reviews and choose the teacher that fits your style."],
-            ["2", "Book a batch", "Select a schedule that works for you and reserve your seat instantly."],
-            ["3", "Learn & track", "Attend classes, track attendance and manage payments from your dashboard."],
-          ].map(([n, h, p]) => (
-            <div key={n} className="how">
-              <div className="how-num">{n}</div>
-              <h3>{h}</h3>
-              <p className="muted">{p}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="container">
-        <div className="cta">
+      <section className="container section-block">
+        <div className="row-between wrap section-head-sm">
           <div>
-            <h2>Ready to play your first song?</h2>
-            <p>New batches start every week. Seats are limited to keep classes small.</p>
+            <h2>Music teachers</h2>
+            <p className="muted small m0">Click any teacher to view their profile, reviews and batches.</p>
           </div>
-          <Link href="/batches" className="btn btn-white btn-lg">Book a batch</Link>
+          <Link href="/teachers" className="link">All teachers →</Link>
+        </div>
+        <div className="panel teacher-list">
+          {teachers.map((t) => (
+            <TeacherRow key={t.id} t={t} />
+          ))}
         </div>
       </section>
+
+      {booking && <BookingModal batch={booking} onClose={() => setBooking(null)} />}
     </>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import BatchCard from "@/components/BatchCard";
+import BatchTable from "@/components/BatchTable";
 import BookingModal from "@/components/BookingModal";
 import { batches, getTeacher, instruments } from "@/lib/data";
 
@@ -27,25 +27,18 @@ export default function BatchesPage() {
     <>
       <section className="page-head">
         <div className="container">
-          <span className="eyebrow light">Batch booking</span>
-          <h1>Find a batch that fits your week</h1>
-          <p>Small groups, fixed schedules, live seat availability.</p>
+          <h1>Weekly batch timetable</h1>
+          <p>Batches grouped by weekday with live seat counts.</p>
         </div>
       </section>
       <section className="container section-sm">
-        <div className="filters card">
+        <div className="filters panel">
           <Filter label="Instrument" options={instruments} value={instrument} onChange={setInstrument} />
           <Filter label="Level" options={levels} value={level} onChange={setLevel} />
           <Filter label="Mode" options={modes} value={mode} onChange={setMode} />
         </div>
-        <p className="muted small">{list.length} batch{list.length === 1 ? "" : "es"} found</p>
-        {list.length ? (
-          <div className="grid grid-3">
-            {list.map((b) => <BatchCard key={b.id} batch={b} onBook={setBooking} />)}
-          </div>
-        ) : (
-          <div className="empty card">No batches match these filters.</div>
-        )}
+        <p className="muted small m0">{list.length} batch{list.length === 1 ? "" : "es"} found</p>
+        <BatchTable batches={list} onBook={setBooking} />
       </section>
       {booking && <BookingModal batch={booking} onClose={() => setBooking(null)} />}
     </>

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { getTeacher, formatINR, formatDate } from "@/lib/data";
+import { getTeacher, getInitials, formatINR, formatDate } from "@/lib/data";
 import { useStore } from "./StoreProvider";
 
 export default function BatchCard({ batch, onBook }) {
@@ -13,25 +13,27 @@ export default function BatchCard({ batch, onBook }) {
   const pct = Math.round((taken / batch.seats) * 100);
 
   return (
-    <div className="card batch-card">
+    <div className="panel batch-card">
       <div className="card-body">
         <div className="row-between">
-          <span className={`pill level-${batch.level.toLowerCase()}`}>{batch.level}</span>
-          <span className="pill pill-soft">{batch.mode}</span>
+          <span className={`badge level-${batch.level.toLowerCase()}`}>{batch.level}</span>
+          <span className="badge badge-soft">{batch.mode}</span>
         </div>
         <h3 className="batch-title">{batch.title}</h3>
         <Link href={`/teachers/${t.id}`} className="batch-teacher">
-          <span className="avatar" style={{ background: t.gradient }}>{t.emoji}</span>
+          <span className="avatar-circle sm" style={{ background: t.color || "var(--accent)" }}>
+            {getInitials(t.name)}
+          </span>
           <span>
             <strong>{t.name}</strong>
             <span className="muted small block">{t.instrument}</span>
           </span>
         </Link>
         <ul className="batch-meta">
-          <li><span>📅</span> {batch.days}</li>
-          <li><span>⏰</span> {batch.time}</li>
-          <li><span>🎵</span> {batch.sessions} sessions</li>
-          <li><span>🚀</span> Starts {formatDate(batch.start)}</li>
+          <li>Days: <strong>{batch.days}</strong></li>
+          <li>Time: <strong>{batch.time}</strong></li>
+          <li>Length: <strong>{batch.sessions} sessions</strong></li>
+          <li>Starts: <strong>{formatDate(batch.start)}</strong></li>
         </ul>
         <div className="seats">
           <div className="row-between small">

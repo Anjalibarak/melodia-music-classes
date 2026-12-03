@@ -1,18 +1,20 @@
 import Link from "next/link";
-import { formatINR, getTeacherStats } from "@/lib/data";
+import { formatINR, getInitials, getTeacherStats } from "@/lib/data";
 
 export default function TeacherCard({ t }) {
   const { rating } = getTeacherStats(t);
   return (
-    <div className="card teacher-card">
-      <div className="teacher-cover" style={{ background: t.gradient }}>
-        <span className="teacher-emoji">{t.emoji}</span>
-        <span className="pill pill-light">{t.instrument}</span>
-      </div>
+    <div className="panel teacher-card">
       <div className="card-body">
         <div className="row-between">
-          <h3>{t.name}</h3>
-          <span className="rating">★ {rating.toFixed(1)}</span>
+          <span className="avatar-circle" style={{ background: t.color || "var(--accent)" }}>
+            {getInitials(t.name)}
+          </span>
+          <span className="badge badge-soft">{t.instrument}</span>
+        </div>
+        <div className="row-between" style={{ marginTop: 12 }}>
+          <h3 className="m0">{t.name}</h3>
+          <span className="rating-text">{rating.toFixed(1)} / 5</span>
         </div>
         <p className="muted small">{t.experience} yrs experience · {t.students}+ students</p>
         <div className="tags">
