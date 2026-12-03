@@ -3,25 +3,41 @@
 import { useState } from "react";
 import Link from "next/link";
 import { getTeacher, formatINR, formatDate } from "@/lib/data";
+import { validateCoupon } from "@/lib/coupons";
 import { useStore } from "./StoreProvider";
+import WaitlistModal from "./WaitlistModal";
 
 const methods = ["UPI", "Card", "Net banking", "Pay later"];
 
 export default function BookingModal({ batch, onClose }) {
-  const { addBooking } = useStore();
+  const { addBooking, seatsTaken, bookings } = useStore();
   const [step, setStep] = useState(1);
-  const [form, setForm] = useState({ student: "", email: "", phone: "", method: "UPI" });
+  const [form, setForm] = useState({ student: "", email: "", phone: "", method: "UPI", trial: false });
+  const [couponInput, setCouponInput] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState({ code: "", discount: 0, label: "" });
+  const [couponMsg, setCouponMsg] = useState("");
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState("");
   const [done, setDone] = useState(null);
 
   if (!batch) return null;
+
+  // Switch to waitlist mode automatically when the batch has no open seats.
+  const full = seatsTaken(batch.id) >= batch.seats;
+  if (full && !done) {
+    return <WaitlistModal batch={batch} onClose={onClose} />;
+  }
+
   const t = getTeacher(batch.teacherId);
-  const gst = Math.round(batch.fee * 0.18);
-  const total = batch.fee + gst;
+  const fee = form.trial ? 0 : batch.fee;
+  const discount = form.trial ? 0 : appliedCoupon.discount;
+  const discountedFee = Math.max(0, fee - discount);
+  const gst = Math.round(discountedFee * 0.18);
+  const total = discountedFee + gst;
 
   const update = (k) => (e) => {
-    setForm((f) => ({ ...f, [k]: e.target.value }));
+    const val = e.target.type === "checkbox" ? e.target.checked : e.target.value;
+    setForm((f) => ({ ...f, [k]: val }));
     setErrors((err) => ({ ...err, [k]: "" }));
     setSubmitError("");
   };
@@ -43,17 +59,30 @@ export default function BookingModal({ batch, onClose }) {
     setStep(2);
   };
 
+  const applyCoupon = () => {
+    const res = validateCoupon(couponInput, batch.fee, form.email, bookings);
+    if (!res.valid) {
+      setAppliedCoupon({ code: "", discount: 0, label: "" });
+      setCouponMsg(res.error);
+      return;
+    }
+    setAppliedCoupon({ code: res.code, discount: res.discount, label: res.label });
+    setCouponMsg(res.code ? `Applied ${res.label}` : "");
+  };
+
   const confirm = () => {
     const res = addBooking({
       batchId: batch.id,
       student: form.student.trim(),
       email: form.email.trim(),
       phone: form.phone.trim(),
-      fee: batch.fee,
+      fee,
+      discount,
+      coupon: form.trial ? "" : appliedCoupon.code,
       gst,
       amount: total,
-      method: form.method,
-      status: form.method === "Pay later" ? "Pending" : "Paid",
+      method: form.trial ? "Free trial" : form.method,
+      status: form.trial ? "Trial" : form.method === "Pay later" ? "Pending" : "Paid",
     });
     if (res?.error) {
       setSubmitError(res.error);
@@ -99,30 +128,68 @@ export default function BookingModal({ batch, onClose }) {
               <input value={form.phone} onChange={update("phone")} placeholder="10-digit mobile number" maxLength={10} />
               {errors.phone && <span className="text-danger small">{errors.phone}</span>}
             </label>
-            <button className="btn btn-primary btn-block">Continue to payment →</button>
+            {batch.level === "Beginner" && (
+              <label className="check-row">
+                <input type="checkbox" checked={form.trial} onChange={update("trial")} />
+                <span>Book free trial class instead (₹0, 1 session)</span>
+              </label>
+            )}
+            <button className="btn btn-primary btn-block">Continue →</button>
           </form>
         )}
 
         {step === 2 && (
           <div className="form">
-            <div className="bill">
-              <div className="row-between"><span>Batch fee ({batch.sessions} sessions)</span><span>{formatINR(batch.fee)}</span></div>
-              <div className="row-between muted"><span>GST (18%)</span><span>{formatINR(gst)}</span></div>
-              <div className="row-between bill-total"><span>Total</span><span>{formatINR(total)}</span></div>
-            </div>
-            <div className="small muted">Choose payment method (demo — no real payment is taken)</div>
-            <div className="methods">
-              {methods.map((m) => (
-                <button type="button" key={m} className={`method ${form.method === m ? "on" : ""}`} onClick={() => setForm((f) => ({ ...f, method: m }))}>
-                  {m}
-                </button>
-              ))}
-            </div>
+            {form.trial ? (
+              <div className="bill">
+                <div className="row-between"><span>Trial class</span><span>{formatINR(0)}</span></div>
+                <div className="row-between bill-total"><span>Total</span><span>{formatINR(0)}</span></div>
+              </div>
+            ) : (
+              <>
+                <div className="row-gap">
+                  <input
+                    className="grow"
+                    placeholder="Coupon code (FIRST10 or SIBLING5)"
+                    value={couponInput}
+                    onChange={(e) => setCouponInput(e.target.value)}
+                  />
+                  <button type="button" className="btn btn-outline btn-sm" onClick={applyCoupon}>
+                    Apply
+                  </button>
+                </div>
+                {couponMsg && (
+                  <p className={`small m0 ${appliedCoupon.code ? "text-ok" : "text-danger"}`}>
+                    {couponMsg}
+                  </p>
+                )}
+                <div className="bill">
+                  <div className="row-between"><span>Batch fee ({batch.sessions} sessions)</span><span>{formatINR(fee)}</span></div>
+                  {discount > 0 && (
+                    <div className="row-between text-ok">
+                      <span>Discount ({appliedCoupon.code})</span>
+                      <span>-{formatINR(discount)}</span>
+                    </div>
+                  )}
+                  <div className="row-between muted"><span>GST (18%)</span><span>{formatINR(gst)}</span></div>
+                  <div className="row-between bill-total"><span>Total</span><span>{formatINR(total)}</span></div>
+                </div>
+                <div className="small muted">Choose payment method (demo — no real payment is taken)</div>
+                <div className="methods">
+                  {methods.map((m) => (
+                    <button type="button" key={m} className={`method ${form.method === m ? "on" : ""}`} onClick={() => setForm((f) => ({ ...f, method: m }))}>
+                      {m}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+
             {submitError && <p className="text-danger small m0">{submitError}</p>}
             <div className="row-gap">
               <button className="btn btn-ghost" onClick={() => { setSubmitError(""); setStep(1); }}>← Back</button>
               <button className="btn btn-primary grow" onClick={confirm}>
-                {form.method === "Pay later" ? "Reserve seat" : `Pay ${formatINR(total)}`}
+                {form.trial ? "Confirm free trial" : form.method === "Pay later" ? "Reserve seat" : `Pay ${formatINR(total)}`}
               </button>
             </div>
           </div>
@@ -131,10 +198,14 @@ export default function BookingModal({ batch, onClose }) {
         {step === 3 && done && (
           <div className="form center">
             <div className="success-icon">✓</div>
-            <h3>You're booked, {done.student.split(" ")[0]}!</h3>
+            <h3>{done.status === "Trial" ? "Trial booked!" : `You're booked, ${done.student.split(" ")[0]}!`}</h3>
             <p className="muted">
               Booking <strong>{done.id}</strong> · first class on {formatDate(batch.start)}.
-              {done.status === "Pending" ? " Payment is pending — you can pay from the Payments dashboard." : " Payment received."}
+              {done.status === "Trial"
+                ? " Free trial confirmed."
+                : done.status === "Pending"
+                ? " Payment is pending — you can pay from the Payments dashboard."
+                : " Payment received."}
             </p>
             <div className="row-gap" style={{ justifyContent: "center" }}>
               <Link href="/bookings" className="btn btn-primary">View my bookings</Link>

@@ -85,8 +85,8 @@ export default function Home() {
                     </td>
                     <td className="nowrap"><strong>{formatINR(b.fee)}</strong></td>
                     <td className="nowrap">
-                      <button className="btn btn-primary btn-xs" disabled={full} onClick={() => setBooking(b)}>
-                        {full ? "Batch full" : "Book batch"}
+                      <button className="btn btn-primary btn-xs" onClick={() => setBooking(b)}>
+                        {full ? "Join waitlist" : "Book batch"}
                       </button>
                     </td>
                   </tr>

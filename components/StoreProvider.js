@@ -1,17 +1,42 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState } from "react";
-import { batches } from "@/lib/data";
+import { batches, batchesClash } from "@/lib/data";
+import { calculateRefund } from "@/lib/refund";
+import { validateCoupon } from "@/lib/coupons";
 
 const StoreContext = createContext(null);
 // Bumped key so old seed data without fee/gst fields does not clash.
 const KEY = "melodia-store-v2";
 
+function nextBookingId(bookings) {
+  const maxNum = bookings.reduce((max, b) => {
+    const n = parseInt(String(b.id).replace("BK-", ""), 10);
+    return Number.isNaN(n) ? max : Math.max(max, n);
+  }, 1000);
+  return "BK-" + (maxNum + 1);
+}
+
 // Helper to build a seed booking with matching fee, 18% GST and total amount.
 function seedBooking(id, batchId, student, email, phone, bookedOn, status, method) {
   const fee = batches.find((b) => b.id === batchId)?.fee || 0;
   const gst = Math.round(fee * 0.18);
-  return { id, batchId, student, email, phone, bookedOn, fee, gst, amount: fee + gst, status, method };
+  return {
+    id,
+    batchId,
+    student,
+    email,
+    phone,
+    bookedOn,
+    fee,
+    discount: 0,
+    coupon: "",
+    gst,
+    amount: fee + gst,
+    refundAmount: 0,
+    status,
+    method,
+  };
 }
 
 const seed = {
@@ -68,6 +93,7 @@ const seed = {
     seedBooking("BK-1040", "b9", "Aman Bedi", "aman@example.com", "9810000040", "2026-11-19", "Pending", "Pay later"),
     seedBooking("BK-1041", "b9", "Lavanya Pillai", "lavanya@example.com", "9810000041", "2026-11-27", "Paid", "UPI"),
   ],
+  waitlist: [],
   // attendance[bookingId][date] = "present" | "absent"
   attendance: {
     "BK-1001": { "2026-11-16": "present", "2026-11-18": "present", "2026-11-23": "absent", "2026-11-25": "present" },
@@ -103,30 +129,105 @@ export function StoreProvider({ children }) {
 
   const addBooking = (data) => {
     const email = data.email.trim().toLowerCase();
-    const duplicate = state.bookings.some(
+    const targetBatch = batches.find((b) => b.id === data.batchId);
+    if (!targetBatch) return { error: "Selected batch was not found." };
+
+    const activeForEmail = state.bookings.filter(
       (b) =>
-        b.batchId === data.batchId &&
         b.email.trim().toLowerCase() === email &&
         b.status !== "Cancelled" &&
         b.status !== "Refunded"
     );
-    if (duplicate) {
+
+    if (activeForEmail.some((b) => b.batchId === data.batchId)) {
       return { error: "This email already has an active booking for this batch." };
     }
 
-    // Generate next sequential BK- number instead of timestamp.
-    const maxNum = state.bookings.reduce((max, b) => {
-      const n = parseInt(String(b.id).replace("BK-", ""), 10);
-      return Number.isNaN(n) ? max : Math.max(max, n);
-    }, 1000);
-    const id = "BK-" + (maxNum + 1);
-    const booking = { id, bookedOn: new Date().toISOString().slice(0, 10), ...data };
+    if (data.status === "Trial") {
+      if (targetBatch.level !== "Beginner") {
+        return { error: "Free trial is only available for beginner batches." };
+      }
+      const hadTrial = state.bookings.some(
+        (b) =>
+          b.batchId === data.batchId &&
+          b.email.trim().toLowerCase() === email &&
+          b.status === "Trial"
+      );
+      if (hadTrial) {
+        return { error: "You have already used your free trial for this batch." };
+      }
+    }
+
+    // Block if another active batch for the same student overlaps on days and time.
+    const clash = activeForEmail.find((b) => {
+      const existingBatch = batches.find((item) => item.id === b.batchId);
+      return batchesClash(targetBatch, existingBatch);
+    });
+    if (clash) {
+      const clashBatch = batches.find((item) => item.id === clash.batchId);
+      return {
+        error: `Schedule clashes with ${clashBatch.title} (${clashBatch.days}, ${clashBatch.time}).`,
+      };
+    }
+
+    if (data.coupon) {
+      const couponRes = validateCoupon(data.coupon, targetBatch.fee, email, state.bookings);
+      if (!couponRes.valid) return { error: couponRes.error };
+    }
+
+    if (seatsTaken(data.batchId) >= targetBatch.seats) {
+      return { error: "This batch is now full. Please join the waitlist instead." };
+    }
+
+    const id = nextBookingId(state.bookings);
+    const booking = {
+      id,
+      bookedOn: new Date().toISOString().slice(0, 10),
+      discount: 0,
+      coupon: "",
+      refundAmount: 0,
+      ...data,
+    };
     setState((s) => ({
       ...s,
       studentEmail: data.email.trim(),
       bookings: [booking, ...s.bookings],
     }));
     return booking;
+  };
+
+  const joinWaitlist = (data) => {
+    const email = data.email.trim().toLowerCase();
+    const alreadyBooked = state.bookings.some(
+      (b) =>
+        b.batchId === data.batchId &&
+        b.email.trim().toLowerCase() === email &&
+        b.status !== "Cancelled" &&
+        b.status !== "Refunded"
+    );
+    if (alreadyBooked) {
+      return { error: "You already have an active booking for this batch." };
+    }
+
+    const alreadyWaiting = state.waitlist.some(
+      (w) => w.batchId === data.batchId && w.email.trim().toLowerCase() === email
+    );
+    if (alreadyWaiting) {
+      return { error: "This email is already on the waitlist for this batch." };
+    }
+
+    const entry = {
+      id: "WL-" + (state.waitlist.length + 1),
+      joinedOn: new Date().toISOString().slice(0, 10),
+      ...data,
+    };
+    const forBatch = state.waitlist.filter((w) => w.batchId === data.batchId);
+    setState((s) => ({
+      ...s,
+      studentEmail: data.email.trim(),
+      waitlist: [...s.waitlist, entry],
+    }));
+    return { entry, position: forBatch.length + 1 };
   };
 
   const setStudentEmail = (studentEmail) =>
@@ -139,10 +240,46 @@ export function StoreProvider({ children }) {
     }));
 
   const cancelBooking = (id) =>
-    setState((s) => ({
-      ...s,
-      bookings: s.bookings.map((b) => (b.id === id ? { ...b, status: b.status === "Paid" ? "Refunded" : "Cancelled" } : b)),
-    }));
+    setState((s) => {
+      const target = s.bookings.find((b) => b.id === id);
+      if (!target) return s;
+
+      const batch = batches.find((b) => b.id === target.batchId);
+      const { refundAmount } = calculateRefund(target, batch);
+      const nextStatus = refundAmount > 0 ? "Refunded" : "Cancelled";
+
+      const updatedBookings = s.bookings.map((b) =>
+        b.id === id ? { ...b, status: nextStatus, refundAmount } : b
+      );
+
+      // Promote the first waitlisted student for this batch into a Pending booking.
+      const firstIndex = s.waitlist.findIndex((w) => w.batchId === target.batchId);
+      let nextWaitlist = s.waitlist;
+      if (firstIndex !== -1 && batch) {
+        const promoted = s.waitlist[firstIndex];
+        nextWaitlist = s.waitlist.filter((_, idx) => idx !== firstIndex);
+        const gst = Math.round(batch.fee * 0.18);
+        const promotedBooking = {
+          id: nextBookingId(updatedBookings),
+          batchId: batch.id,
+          student: promoted.student,
+          email: promoted.email,
+          phone: promoted.phone,
+          bookedOn: new Date().toISOString().slice(0, 10),
+          fee: batch.fee,
+          discount: 0,
+          coupon: "",
+          gst,
+          amount: batch.fee + gst,
+          refundAmount: 0,
+          status: "Pending",
+          method: "Pay later",
+        };
+        updatedBookings.unshift(promotedBooking);
+      }
+
+      return { ...s, bookings: updatedBookings, waitlist: nextWaitlist };
+    });
 
   const setAttendance = (bookingId, date, value) =>
     setState((s) => {
@@ -161,6 +298,7 @@ export function StoreProvider({ children }) {
         ready,
         seatsTaken,
         addBooking,
+        joinWaitlist,
         setStudentEmail,
         markPaid,
         cancelBooking,

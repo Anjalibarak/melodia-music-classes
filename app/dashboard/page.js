@@ -22,7 +22,8 @@ export default function DashboardPage() {
   const sum = (status) => rows.filter((r) => r.status === status).reduce((a, r) => a + r.amount, 0);
   const collected = sum("Paid");
   const pending = sum("Pending");
-  const refunded = sum("Refunded");
+  // Sum actual refundAmount stored when bookings are cancelled.
+  const refunded = rows.reduce((a, r) => a + (r.refundAmount || 0), 0);
 
   const byTeacher = teachers
     .map((t) => ({ t, total: rows.filter((r) => r.teacher.id === t.id && r.status === "Paid").reduce((a, r) => a + r.amount, 0) }))
@@ -75,7 +76,7 @@ export default function DashboardPage() {
           <div className="card-body row-between wrap">
             <h2 className="h3 m0">Transactions</h2>
             <div className="chips m0">
-              {["All", "Paid", "Pending", "Refunded", "Cancelled"].map((f) => (
+              {["All", "Paid", "Pending", "Trial", "Refunded", "Cancelled"].map((f) => (
                 <button key={f} className={`chip ${filter === f ? "on" : ""}`} onClick={() => setFilter(f)}>{f}</button>
               ))}
             </div>
@@ -128,6 +129,12 @@ export default function DashboardPage() {
               <li><span>Date</span><strong>{formatDate(receipt.bookedOn)}</strong></li>
               <li><span>Method</span><strong>{receipt.method}</strong></li>
               <li><span>Batch fee</span><strong>{formatINR(receipt.fee ?? receipt.batch.fee)}</strong></li>
+              {receipt.discount > 0 && (
+                <li>
+                  <span>Discount{receipt.coupon ? ` (${receipt.coupon})` : ""}</span>
+                  <strong className="text-ok">-{formatINR(receipt.discount)}</strong>
+                </li>
+              )}
               <li><span>GST (18%)</span><strong>{formatINR(receipt.gst ?? Math.round((receipt.fee ?? receipt.batch.fee) * 0.18))}</strong></li>
               <li className="bill-total"><span>Total paid</span><strong>{formatINR(receipt.amount)}</strong></li>
             </ul>

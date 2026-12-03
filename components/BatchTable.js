@@ -82,8 +82,8 @@ export default function BatchTable({ batches, onBook }) {
                       </td>
                       <td className="nowrap"><strong>{formatINR(b.fee)}</strong></td>
                       <td className="nowrap">
-                        <button className="btn btn-primary btn-xs" disabled={full} onClick={() => onBook(b)}>
-                          {full ? "Batch full" : "Book batch"}
+                        <button className="btn btn-primary btn-xs" onClick={() => onBook(b)}>
+                          {full ? "Join waitlist" : "Book batch"}
                         </button>
                       </td>
                     </tr>

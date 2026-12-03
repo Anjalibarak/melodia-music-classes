@@ -4,13 +4,33 @@ import Link from "next/link";
 import { useStore } from "@/components/StoreProvider";
 import StatusPill from "@/components/StatusPill";
 import { batches, getTeacher, getInitials, formatINR, formatDate, batchSessions } from "@/lib/data";
+import { calculateRefund } from "@/lib/refund";
 
 export default function BookingsPage() {
-  const { bookings, attendance, cancelBooking, studentEmail, setStudentEmail } = useStore();
+  const { bookings, waitlist, attendance, cancelBooking, studentEmail, setStudentEmail } = useStore();
   const cleanEmail = studentEmail.trim().toLowerCase();
   const mine = cleanEmail
     ? bookings.filter((b) => b.email.trim().toLowerCase() === cleanEmail)
     : [];
+
+  const myWaitlist = cleanEmail
+    ? waitlist
+        .filter((w) => w.email.trim().toLowerCase() === cleanEmail)
+        .map((w) => {
+          const sameBatch = waitlist.filter((x) => x.batchId === w.batchId);
+          const position = sameBatch.findIndex((x) => x.id === w.id) + 1;
+          return { ...w, position };
+        })
+    : [];
+
+  const handleCancel = (bk, batch) => {
+    const { refundAmount, pct } = calculateRefund(bk, batch);
+    const msg =
+      bk.status === "Paid"
+        ? `Cancel booking for ${batch.title}?\nRefund amount: ${formatINR(refundAmount)} (${pct}% per cancellation policy).`
+        : `Cancel booking for ${batch.title}?`;
+    if (confirm(msg)) cancelBooking(bk.id);
+  };
 
   return (
     <>
@@ -43,50 +63,81 @@ export default function BookingsPage() {
           <div className="empty panel">
             Enter the email you used while booking to view your batches.
           </div>
-        ) : mine.length === 0 ? (
-          <div className="empty panel">
-            No bookings found for <strong>{studentEmail}</strong>. <Link href="/batches" className="link">Browse batches →</Link>
-          </div>
         ) : (
-          <div className="stack">
-            {mine.map((bk) => {
-              const batch = batches.find((b) => b.id === bk.batchId);
-              const t = getTeacher(batch.teacherId);
-              const marks = Object.values(attendance[bk.id] || {});
-              const present = marks.filter((m) => m === "present").length;
-              const pct = marks.length ? Math.round((present / marks.length) * 100) : null;
-              const sessions = batchSessions(batch);
-              const inactive = bk.status === "Cancelled" || bk.status === "Refunded";
-              return (
-                <div key={bk.id} className={`panel booking-row ${inactive ? "dim" : ""}`}>
-                  <span className="avatar-circle" style={{ background: t.color || "var(--accent)" }}>
-                    {getInitials(t.name)}
-                  </span>
-                  <div className="grow">
-                    <div className="row-gap">
-                      <h3 className="m0">{batch.title}</h3>
-                      <StatusPill status={bk.status} />
+          <>
+            {myWaitlist.length > 0 && (
+              <div className="stack">
+                <h2 className="h3 m0">Waitlist</h2>
+                {myWaitlist.map((w) => {
+                  const batch = batches.find((b) => b.id === w.batchId);
+                  const t = getTeacher(batch.teacherId);
+                  return (
+                    <div key={w.id} className="panel booking-row">
+                      <span className="avatar-circle" style={{ background: t.color || "var(--accent)" }}>
+                        {getInitials(t.name)}
+                      </span>
+                      <div className="grow">
+                        <div className="row-gap">
+                          <h3 className="m0">{batch.title}</h3>
+                          <span className="pill pill-warn">Waitlist #{w.position}</span>
+                        </div>
+                        <div className="muted small">
+                          {w.student} · with {t.name} · {batch.days}, {batch.time}
+                        </div>
+                      </div>
                     </div>
-                    <div className="muted small">
-                      {bk.student} · with {t.name} · {batch.days}, {batch.time} · {batch.mode}
+                  );
+                })}
+              </div>
+            )}
+
+            {mine.length === 0 && myWaitlist.length === 0 ? (
+              <div className="empty panel">
+                No bookings found for <strong>{studentEmail}</strong>. <Link href="/batches" className="link">Browse batches →</Link>
+              </div>
+            ) : (
+              <div className="stack">
+                {mine.map((bk) => {
+                  const batch = batches.find((b) => b.id === bk.batchId);
+                  const t = getTeacher(batch.teacherId);
+                  const marks = Object.values(attendance[bk.id] || {});
+                  const present = marks.filter((m) => m === "present").length;
+                  const pct = marks.length ? Math.round((present / marks.length) * 100) : null;
+                  const sessions = batchSessions(batch);
+                  const inactive = bk.status === "Cancelled" || bk.status === "Refunded";
+                  return (
+                    <div key={bk.id} className={`panel booking-row ${inactive ? "dim" : ""}`}>
+                      <span className="avatar-circle" style={{ background: t.color || "var(--accent)" }}>
+                        {getInitials(t.name)}
+                      </span>
+                      <div className="grow">
+                        <div className="row-gap">
+                          <h3 className="m0">{batch.title}</h3>
+                          <StatusPill status={bk.status} />
+                        </div>
+                        <div className="muted small">
+                          {bk.student} · with {t.name} · {batch.days}, {batch.time} · {batch.mode}
+                        </div>
+                        <div className="muted small">
+                          {bk.id} · {sessions.length} sessions, {formatDate(sessions[0])} – {formatDate(sessions[sessions.length - 1])}
+                          {bk.status === "Refunded" && bk.refundAmount > 0 ? ` · Refunded ${formatINR(bk.refundAmount)}` : ""}
+                        </div>
+                      </div>
+                      <div className="booking-stats">
+                        <div><span className="muted small">Attendance</span><strong>{pct === null ? "—" : pct + "%"}</strong></div>
+                        <div><span className="muted small">Amount</span><strong>{formatINR(bk.amount)}</strong></div>
+                      </div>
+                      {!inactive && (
+                        <button className="btn btn-ghost btn-sm" onClick={() => handleCancel(bk, batch)}>
+                          Cancel
+                        </button>
+                      )}
                     </div>
-                    <div className="muted small">
-                      {bk.id} · {sessions.length} sessions, {formatDate(sessions[0])} – {formatDate(sessions[sessions.length - 1])}
-                    </div>
-                  </div>
-                  <div className="booking-stats">
-                    <div><span className="muted small">Attendance</span><strong>{pct === null ? "—" : pct + "%"}</strong></div>
-                    <div><span className="muted small">Amount</span><strong>{formatINR(bk.amount)}</strong></div>
-                  </div>
-                  {!inactive && (
-                    <button className="btn btn-ghost btn-sm" onClick={() => confirm("Cancel this booking?") && cancelBooking(bk.id)}>
-                      Cancel
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+                  );
+                })}
+              </div>
+            )}
+          </>
         )}
       </section>
     </>

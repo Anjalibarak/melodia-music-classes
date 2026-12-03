@@ -198,6 +198,8 @@ button, input, select, textarea { font: inherit; }
 .step.on span { background: var(--accent); color: #fff; }
 .form { display: flex; flex-direction: column; gap: 12px; }
 .form label { display: flex; flex-direction: column; gap: 5px; font-weight: 600; font-size: 0.88rem; }
+.form label.check-row { flex-direction: row; align-items: center; gap: 8px; font-weight: 500; cursor: pointer; }
+.form label.check-row input { width: auto; }
 .bill { background: #f9fafb; border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; display: flex; flex-direction: column; gap: 6px; }
 .bill-total { border-top: 1px solid var(--line); padding-top: 8px; font-weight: 700; font-size: 1.05rem; color: var(--accent-dark); }
 .methods { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
