@@ -16,20 +16,23 @@ function todayISO() {
 
 export default function AttendancePage() {
   const router = useRouter();
-  const { teachers, batches, bookings, attendance, setAttendance, makeups, updateMakeupStatus, role, teacherId, ready } = useStore();
+  const { teachers, batches, bookings, attendance, setAttendance, makeups, updateMakeupStatus, user, teacherId, ready } = useStore();
+  const role = user?.role;
+  const activeTeacherId = user?.teacherId || teacherId;
   const allowed = role === "teacher" || role === "admin";
   const findTeacher = (id) => teachers.find((item) => item.id === id) || { name: "" };
 
   const visibleBatches = useMemo(
-    () => (role === "teacher" ? batches.filter((b) => b.teacherId === teacherId) : batches),
-    [batches, role, teacherId]
+    () => (role === "teacher" ? batches.filter((b) => b.teacherId === activeTeacherId) : batches),
+    [batches, role, activeTeacherId]
   );
 
   const [batchId, setBatchId] = useState("b1");
 
   useEffect(() => {
-    if (ready && !allowed) router.replace("/not-allowed");
-  }, [ready, allowed, router]);
+    if (!ready || allowed) return;
+    router.replace(user ? "/not-allowed" : "/login?portal=teacher");
+  }, [ready, allowed, user, router]);
 
   useEffect(() => {
     if (visibleBatches.length > 0 && !visibleBatches.some((b) => b.id === batchId)) {
@@ -92,7 +95,7 @@ export default function AttendancePage() {
           <h1>Attendance register</h1>
           <p>
             Click a cell to cycle: blank → P (present) → A (absent) → blank. Future dates are locked.
-            {role === "teacher" ? ` Showing batches for ${findTeacher(teacherId).name}.` : ""}
+            {role === "teacher" ? ` Showing batches for ${findTeacher(activeTeacherId).name}.` : ""}
           </p>
         </div>
       </section>

@@ -21,7 +21,14 @@ Built using **JavaScript, React 19, Next.js 15 (App Router), HTML, and CSS** —
 
 4. Open http://localhost:3000 in your browser.
 
-All bookings, waitlist entries, attendance marks, reviews, and make-up requests are saved by Next.js API routes (`app/api/*`) into a local JSON file (`db/data.json`).
+All bookings, waitlist entries, attendance marks, reviews, and make-up requests are saved by Next.js API routes (`app/api/*`) into a local JSON file (`db/data.json`), with a browser `localStorage` fallback when deployed on read-only serverless hosting.
+
+## Portal Login & Security PINs
+
+Open `/login` (or click **Student login** / **Staff PIN** in the navbar):
+- **Student**: Sign in with `priya@example.com` / `melodia123`, or register a new student account.
+- **Teacher Portal**: Select a teacher and enter Security PIN **`1122`**.
+- **Admin Portal**: Enter Security PIN **`9900`**.
 
 ## Architecture Flow
 

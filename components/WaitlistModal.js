@@ -8,8 +8,12 @@ import { useStore } from "./StoreProvider";
 
 // Details-only modal used when a batch is full and the student joins the waitlist.
 export default function WaitlistModal({ batch, onClose }) {
-  const { joinWaitlist, teachers } = useStore();
-  const [form, setForm] = useState({ student: "", email: "", phone: "" });
+  const { joinWaitlist, teachers, user } = useStore();
+  const [form, setForm] = useState({
+    student: user?.role === "student" ? user.name : "",
+    email: user?.role === "student" ? user.email : "",
+    phone: "",
+  });
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState("");
   const [joined, setJoined] = useState(null);

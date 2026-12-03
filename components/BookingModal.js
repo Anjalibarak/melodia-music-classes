@@ -11,11 +11,11 @@ import WaitlistModal from "./WaitlistModal";
 const methods = ["UPI", "Card", "Net banking", "Pay later"];
 
 export default function BookingModal({ batch, onClose }) {
-  const { addBooking, seatsTaken, bookings, teachers } = useStore();
+  const { addBooking, seatsTaken, bookings, teachers, user } = useStore();
   const [step, setStep] = useState(1);
   const [form, setForm] = useState({
-    student: "",
-    email: "",
+    student: user?.role === "student" ? user.name : "",
+    email: user?.role === "student" ? user.email : "",
     phone: "",
     method: "UPI",
     trial: false,

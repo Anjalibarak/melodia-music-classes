@@ -7,20 +7,21 @@ import RoleSwitcher from "./RoleSwitcher";
 import { useStore } from "./StoreProvider";
 
 const allLinks = [
-  { href: "/", label: "Home", roles: ["student", "teacher", "admin"] },
-  { href: "/teachers", label: "Teachers", roles: ["student", "teacher", "admin"] },
-  { href: "/batches", label: "Batches", roles: ["student", "teacher", "admin"] },
-  { href: "/bookings", label: "My Bookings", roles: ["student", "teacher", "admin"] },
+  { href: "/", label: "Home", roles: ["guest", "student", "teacher", "admin"] },
+  { href: "/teachers", label: "Teachers", roles: ["guest", "student", "teacher", "admin"] },
+  { href: "/batches", label: "Batches", roles: ["guest", "student", "teacher", "admin"] },
+  { href: "/bookings", label: "My Bookings", roles: ["guest", "student", "teacher", "admin"] },
   { href: "/attendance", label: "Attendance", roles: ["teacher", "admin"] },
   { href: "/dashboard", label: "Payments", roles: ["admin"] },
 ];
 
 export default function Navbar() {
   const pathname = usePathname();
-  const { role } = useStore();
+  const { user } = useStore();
   const [open, setOpen] = useState(false);
+  const currentRole = user?.role || "guest";
   const isActive = (href) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
-  const links = allLinks.filter((l) => l.roles.includes(role));
+  const links = allLinks.filter((l) => l.roles.includes(currentRole));
 
   return (
     <header className="nav">
@@ -38,7 +39,7 @@ export default function Navbar() {
               {l.label}
             </Link>
           ))}
-          <RoleSwitcher />
+          <RoleSwitcher onNavigate={() => setOpen(false)} />
           <Link href="/batches" className="btn btn-primary btn-sm" onClick={() => setOpen(false)}>
             Book a class
           </Link>

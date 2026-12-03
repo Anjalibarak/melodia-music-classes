@@ -5,10 +5,10 @@ import { useStore } from "./StoreProvider";
 
 // Form to submit a review; verified against active bookings for this teacher.
 export default function ReviewForm({ teacherId }) {
-  const { addReview, studentEmail } = useStore();
+  const { addReview, studentEmail, user } = useStore();
   const [form, setForm] = useState({
-    name: "",
-    email: studentEmail || "",
+    name: user?.role === "student" ? user.name : "",
+    email: user?.role === "student" ? user.email : studentEmail || "",
     stars: "5",
     text: "",
   });

@@ -19,12 +19,13 @@ export default function BookingsPage() {
     cancelBooking,
     studentEmail,
     setStudentEmail,
-    role,
+    user,
   } = useStore();
   const [makeupNote, setMakeupNote] = useState({});
 
-  const isAdmin = role === "admin";
-  const cleanEmail = studentEmail.trim().toLowerCase();
+  const isAdmin = user?.role === "admin";
+  const activeEmail = user?.role === "student" ? user.email : studentEmail;
+  const cleanEmail = activeEmail.trim().toLowerCase();
 
   // Admin sees all bookings (or filtered if an email is typed); students/teachers filter by email.
   const mine = isAdmin
@@ -64,27 +65,34 @@ export default function BookingsPage() {
         </div>
       </section>
       <section className="container section-sm">
-        <div className="toolbar panel">
-          <label className="filter grow">
-            <span>{isAdmin ? "Filter by student email (optional)" : "Enter the email you booked with"}</span>
-            <input
-              type="email"
-              className="search"
-              placeholder="e.g. priya@example.com"
-              value={studentEmail}
-              onChange={(e) => setStudentEmail(e.target.value)}
-            />
-          </label>
-          {studentEmail && (
-            <button className="btn btn-ghost btn-sm" onClick={() => setStudentEmail("")}>
-              Clear
-            </button>
-          )}
-        </div>
+        {user?.role !== "student" && (
+          <div className="toolbar panel">
+            <label className="filter grow">
+              <span>{isAdmin ? "Filter by student email (optional)" : "Enter the email you booked with"}</span>
+              <input
+                type="email"
+                className="search"
+                placeholder="e.g. priya@example.com"
+                value={studentEmail}
+                onChange={(e) => setStudentEmail(e.target.value)}
+              />
+            </label>
+            {studentEmail && (
+              <button className="btn btn-ghost btn-sm" onClick={() => setStudentEmail("")}>
+                Clear
+              </button>
+            )}
+          </div>
+        )}
 
         {!isAdmin && !cleanEmail ? (
           <div className="empty panel">
-            Enter the email you used while booking to view your batches.
+            <p className="m0" style={{ marginBottom: 12 }}>
+              Sign in as a student to view your bookings, or enter the email you booked with above.
+            </p>
+            <Link href="/login?portal=student" className="btn btn-primary btn-sm">
+              Student login
+            </Link>
           </div>
         ) : (
           <>

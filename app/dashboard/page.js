@@ -12,13 +12,15 @@ import { downloadCSV } from "@/lib/csv";
 
 export default function DashboardPage() {
   const router = useRouter();
-  const { teachers, batches, bookings, markPaid, reset, role, ready } = useStore();
+  const { teachers, batches, bookings, markPaid, reset, user, ready } = useStore();
   const [filter, setFilter] = useState("All");
   const [receipt, setReceipt] = useState(null);
+  const allowed = user?.role === "admin";
 
   useEffect(() => {
-    if (ready && role !== "admin") router.replace("/not-allowed");
-  }, [ready, role, router]);
+    if (!ready || allowed) return;
+    router.replace(user ? "/not-allowed" : "/login?portal=admin");
+  }, [ready, allowed, user, router]);
 
   const rows = useMemo(
     () =>
@@ -33,7 +35,7 @@ export default function DashboardPage() {
     [bookings, batches, teachers]
   );
 
-  if (role !== "admin") {
+  if (!allowed) {
     return (
       <section className="container section-sm">
         <div className="empty panel">Not allowed for this role.</div>

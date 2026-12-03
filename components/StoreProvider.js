@@ -2,18 +2,20 @@
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { batches as defaultBatches, teachers as defaultTeachers, batchesClash } from "@/lib/data";
+import { defaultStudents, verifyPortalPin } from "@/lib/auth";
 import { calculateRefund } from "@/lib/refund";
 import { validateCoupon } from "@/lib/coupons";
 import { validateStudentInput } from "@/lib/validate";
 
 const StoreContext = createContext(null);
-// Keep UI preferences (role, teacher picker, email filter, saved teachers) in localStorage.
+// Keep UI preferences (logged-in portal user, student accounts, email filter, saved teachers) in localStorage.
 const PREFS_KEY = "melodia-prefs-v1";
 // Used on deployed serverless hosts (e.g. Vercel) where the project folder is read-only.
 const DEPLOY_KEY = "melodia-deploy-v1";
 
 const defaultPrefs = {
-  // Demo role switcher state only (there is no real login/authentication).
+  user: null, // { role: "student" | "teacher" | "admin", name, email?, teacherId? }
+  studentAccounts: defaultStudents,
   role: "student",
   teacherId: defaultTeachers[0].id,
   studentEmail: "",
@@ -518,6 +520,84 @@ export function StoreProvider({ children }) {
   const setStudentEmail = (studentEmail) => setPrefs((p) => ({ ...p, studentEmail }));
   const setRole = (role) => setPrefs((p) => ({ ...p, role }));
   const setTeacherId = (teacherId) => setPrefs((p) => ({ ...p, teacherId }));
+
+  const loginStudent = ({ email, password }) => {
+    const cleanEmail = String(email || "").trim().toLowerCase();
+    const cleanPass = String(password || "");
+    if (!/^\S+@\S+\.\S+$/.test(cleanEmail) || !cleanPass) {
+      return { error: "Please enter your email and password." };
+    }
+    const accounts = prefs.studentAccounts || defaultStudents;
+    const found = accounts.find((a) => a.email.trim().toLowerCase() === cleanEmail);
+    if (!found || found.password !== cleanPass) {
+      return { error: "Invalid email or password. Try registering if you are a new student." };
+    }
+    const nextUser = { role: "student", name: found.name, email: found.email };
+    setPrefs((p) => ({
+      ...p,
+      user: nextUser,
+      role: "student",
+      studentEmail: found.email,
+    }));
+    return { user: nextUser };
+  };
+
+  const registerStudent = ({ name, email, password }) => {
+    const cleanName = String(name || "").trim();
+    const cleanEmail = String(email || "").trim();
+    const cleanPass = String(password || "");
+    if (!cleanName) return { error: "Please enter your full name." };
+    if (!/^\S+@\S+\.\S+$/.test(cleanEmail)) return { error: "Please enter a valid email address." };
+    if (cleanPass.length < 4) return { error: "Password must be at least 4 characters." };
+
+    const accounts = prefs.studentAccounts || defaultStudents;
+    if (accounts.some((a) => a.email.trim().toLowerCase() === cleanEmail.toLowerCase())) {
+      return { error: "An account with this email already exists. Please sign in instead." };
+    }
+    const newAccount = { name: cleanName, email: cleanEmail, password: cleanPass };
+    const nextUser = { role: "student", name: cleanName, email: cleanEmail };
+    setPrefs((p) => ({
+      ...p,
+      studentAccounts: [...accounts, newAccount],
+      user: nextUser,
+      role: "student",
+      studentEmail: cleanEmail,
+    }));
+    return { user: nextUser };
+  };
+
+  const loginPortal = ({ role: portalRole, pin, teacherId: chosenTeacherId }) => {
+    const check = verifyPortalPin(portalRole, pin);
+    if (!check.ok) return { error: check.error };
+
+    if (portalRole === "teacher") {
+      const t = teachers.find((item) => item.id === chosenTeacherId) || teachers[0];
+      const nextUser = { role: "teacher", teacherId: t.id, name: t.name };
+      setPrefs((p) => ({
+        ...p,
+        user: nextUser,
+        role: "teacher",
+        teacherId: t.id,
+      }));
+      return { user: nextUser };
+    }
+
+    const nextUser = { role: "admin", name: "Admin" };
+    setPrefs((p) => ({
+      ...p,
+      user: nextUser,
+      role: "admin",
+    }));
+    return { user: nextUser };
+  };
+
+  const logout = () =>
+    setPrefs((p) => ({
+      ...p,
+      user: null,
+      role: "student",
+    }));
+
   const toggleFavorite = (id) =>
     setPrefs((p) => {
       const exists = p.favorites.includes(id);
@@ -549,6 +629,10 @@ export function StoreProvider({ children }) {
         setStudentEmail,
         setRole,
         setTeacherId,
+        loginStudent,
+        registerStudent,
+        loginPortal,
+        logout,
         toggleFavorite,
         addReview,
         markPaid,

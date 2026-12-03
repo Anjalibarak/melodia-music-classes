@@ -1,33 +1,48 @@
 "use client";
 
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useStore } from "./StoreProvider";
 
-// Demo role switcher (no real login; used to preview Student, Teacher and Admin views).
-export default function RoleSwitcher() {
-  const { role, setRole, teacherId, setTeacherId, teachers } = useStore();
+// Shows logged-in user/portal badge with Switch & Logout, or Login links when signed out.
+export default function RoleSwitcher({ onNavigate }) {
+  const router = useRouter();
+  const { user, logout } = useStore();
+
+  const handleLogout = () => {
+    logout();
+    if (onNavigate) onNavigate();
+    router.push("/login");
+  };
+
+  if (!user) {
+    return (
+      <div className="role-switcher">
+        <Link href="/login?portal=student" className="btn btn-outline btn-xs" onClick={onNavigate}>
+          Student login
+        </Link>
+        <Link href="/login?portal=teacher" className="btn btn-ghost btn-xs" onClick={onNavigate}>
+          Staff PIN
+        </Link>
+      </div>
+    );
+  }
+
+  const label =
+    user.role === "admin"
+      ? "Admin"
+      : user.role === "teacher"
+      ? `Teacher: ${user.name.split(" ")[0]}`
+      : `Student: ${user.name.split(" ")[0]}`;
 
   return (
     <div className="role-switcher">
-      <select
-        aria-label="Select role"
-        value={role}
-        onChange={(e) => setRole(e.target.value)}
-      >
-        <option value="student">Role: Student</option>
-        <option value="teacher">Role: Teacher</option>
-        <option value="admin">Role: Admin</option>
-      </select>
-      {role === "teacher" && (
-        <select
-          aria-label="Select teacher"
-          value={teacherId}
-          onChange={(e) => setTeacherId(e.target.value)}
-        >
-          {teachers.map((t) => (
-            <option key={t.id} value={t.id}>{t.name}</option>
-          ))}
-        </select>
-      )}
+      <Link href="/login" className="badge badge-soft" onClick={onNavigate} title="Switch portal">
+        {label}
+      </Link>
+      <button type="button" className="btn btn-ghost btn-xs" onClick={handleLogout}>
+        Logout
+      </button>
     </div>
   );
 }
