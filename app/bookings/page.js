@@ -4,11 +4,13 @@ import { useState } from "react";
 import Link from "next/link";
 import { useStore } from "@/components/StoreProvider";
 import StatusPill from "@/components/StatusPill";
-import { batches, getTeacher, getInitials, formatINR, formatDate, batchSessions } from "@/lib/data";
+import { getInitials, formatINR, formatDate, batchSessions } from "@/lib/data";
 import { calculateRefund } from "@/lib/refund";
 
 export default function BookingsPage() {
   const {
+    teachers,
+    batches,
     bookings,
     waitlist,
     attendance,
@@ -40,13 +42,13 @@ export default function BookingsPage() {
       return { ...w, position };
     });
 
-  const handleCancel = (bk, batch) => {
+  const handleCancel = async (bk, batch) => {
     const { refundAmount, pct } = calculateRefund(bk, batch);
     const msg =
-      bk.status === "Paid"
+      bk.status === "Paid" || bk.status === "Partial"
         ? `Cancel booking for ${batch.title}?\nRefund amount: ${formatINR(refundAmount)} (${pct}% per cancellation policy).`
         : `Cancel booking for ${batch.title}?`;
-    if (confirm(msg)) cancelBooking(bk.id);
+    if (confirm(msg)) await cancelBooking(bk.id);
   };
 
   return (
@@ -91,7 +93,8 @@ export default function BookingsPage() {
                 <h2 className="h3 m0">Waitlist</h2>
                 {myWaitlist.map((w) => {
                   const batch = batches.find((b) => b.id === w.batchId);
-                  const t = getTeacher(batch.teacherId);
+                  if (!batch) return null;
+                  const t = teachers.find((item) => item.id === batch.teacherId) || { name: "", color: "var(--accent)" };
                   return (
                     <div key={w.id} className="panel booking-row">
                       <span className="avatar-circle" style={{ background: t.color || "var(--accent)" }}>
@@ -120,7 +123,8 @@ export default function BookingsPage() {
               <div className="stack">
                 {mine.map((bk) => {
                   const batch = batches.find((b) => b.id === bk.batchId);
-                  const t = getTeacher(batch.teacherId);
+                  if (!batch) return null;
+                  const t = teachers.find((item) => item.id === batch.teacherId) || { name: "", color: "var(--accent)" };
                   const map = attendance[bk.id] || {};
                   const marks = Object.values(map);
                   const present = marks.filter((m) => m === "present").length;

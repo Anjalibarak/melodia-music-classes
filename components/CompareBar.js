@@ -1,12 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { getTeacher } from "@/lib/data";
+import { useStore } from "./StoreProvider";
 
 // Sticky bar shown on /teachers when 1-3 teachers are checked for comparison.
 export default function CompareBar({ selectedIds, onClear }) {
+  const { teachers } = useStore();
   if (!selectedIds.length) return null;
-  const names = selectedIds.map((id) => getTeacher(id)?.name).filter(Boolean).join(", ");
+  const names = selectedIds
+    .map((id) => teachers.find((t) => t.id === id)?.name)
+    .filter(Boolean)
+    .join(", ");
 
   return (
     <div className="compare-bar panel">

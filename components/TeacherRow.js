@@ -6,9 +6,8 @@ import { useStore } from "./StoreProvider";
 
 // Row layout for the Teachers directory and Home page teacher list.
 export default function TeacherRow({ t, selected = false, compareDisabled = false, onToggleCompare }) {
-  const { reviews, favorites, toggleFavorite } = useStore();
-  const extra = (reviews || []).filter((r) => r.teacherId === t.id);
-  const { rating, count } = getTeacherStats(t, extra);
+  const { favorites, toggleFavorite } = useStore();
+  const { rating, count } = getTeacherStats(t);
   const isSaved = (favorites || []).includes(t.id);
 
   return (

@@ -1,11 +1,10 @@
 "use client";
 
-import { teachers } from "@/lib/data";
 import { useStore } from "./StoreProvider";
 
 // Demo role switcher (no real login; used to preview Student, Teacher and Admin views).
 export default function RoleSwitcher() {
-  const { role, setRole, teacherId, setTeacherId } = useStore();
+  const { role, setRole, teacherId, setTeacherId, teachers } = useStore();
 
   return (
     <div className="role-switcher">

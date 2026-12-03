@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useStore } from "@/components/StoreProvider";
-import { batches, getTeacher, batchSessions, formatDate } from "@/lib/data";
+import { batchSessions, formatDate } from "@/lib/data";
 import { downloadCSV } from "@/lib/csv";
 
 function todayISO() {
@@ -16,12 +16,13 @@ function todayISO() {
 
 export default function AttendancePage() {
   const router = useRouter();
-  const { bookings, attendance, setAttendance, makeups, updateMakeupStatus, role, teacherId, ready } = useStore();
+  const { teachers, batches, bookings, attendance, setAttendance, makeups, updateMakeupStatus, role, teacherId, ready } = useStore();
   const allowed = role === "teacher" || role === "admin";
+  const findTeacher = (id) => teachers.find((item) => item.id === id) || { name: "" };
 
   const visibleBatches = useMemo(
     () => (role === "teacher" ? batches.filter((b) => b.teacherId === teacherId) : batches),
-    [role, teacherId]
+    [batches, role, teacherId]
   );
 
   const [batchId, setBatchId] = useState("b1");
@@ -37,7 +38,7 @@ export default function AttendancePage() {
   }, [visibleBatches, batchId]);
 
   const batch = visibleBatches.find((b) => b.id === batchId) || visibleBatches[0] || batches[0];
-  const t = getTeacher(batch.teacherId);
+  const t = findTeacher(batch.teacherId);
   const sessions = useMemo(() => batchSessions(batch), [batch]);
   const today = todayISO();
 
@@ -91,7 +92,7 @@ export default function AttendancePage() {
           <h1>Attendance register</h1>
           <p>
             Click a cell to cycle: blank → P (present) → A (absent) → blank. Future dates are locked.
-            {role === "teacher" ? ` Showing batches for ${getTeacher(teacherId)?.name}.` : ""}
+            {role === "teacher" ? ` Showing batches for ${findTeacher(teacherId).name}.` : ""}
           </p>
         </div>
       </section>
@@ -101,7 +102,7 @@ export default function AttendancePage() {
             <span>Batch</span>
             <select value={batch.id} onChange={(e) => setBatchId(e.target.value)}>
               {visibleBatches.map((b) => (
-                <option key={b.id} value={b.id}>{b.title} — {getTeacher(b.teacherId).name}</option>
+                <option key={b.id} value={b.id}>{b.title} — {findTeacher(b.teacherId).name}</option>
               ))}
             </select>
           </label>

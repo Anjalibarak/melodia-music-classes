@@ -5,10 +5,10 @@ import { useState } from "react";
 import TeacherRow from "@/components/TeacherRow";
 import BookingModal from "@/components/BookingModal";
 import { useStore } from "@/components/StoreProvider";
-import { batches, teachers, instruments, getTeacher, formatDate, formatINR } from "@/lib/data";
+import { instruments, formatDate, formatINR } from "@/lib/data";
 
 export default function Home() {
-  const { seatsTaken } = useStore();
+  const { seatsTaken, teachers, batches, dbError } = useStore();
   const [booking, setBooking] = useState(null);
 
   const today = new Date().toISOString().slice(0, 10);
@@ -26,6 +26,11 @@ export default function Home() {
     <>
       <section className="hero-plain">
         <div className="container">
+          {dbError && (
+            <div className="warn-banner small" style={{ marginBottom: 14 }}>
+              Backend note: {dbError}
+            </div>
+          )}
           <h1>Melodia music classes</h1>
           <p className="lead">
             Small-group instrument batches with fixed weekly schedules, attendance tracking and fee management.
@@ -66,7 +71,7 @@ export default function Home() {
             </thead>
             <tbody>
               {upcomingBatches.map((b) => {
-                const t = getTeacher(b.teacherId);
+                const t = teachers.find((item) => item.id === b.teacherId) || { name: "", instrument: "" };
                 const left = Math.max(0, b.seats - seatsTaken(b.id));
                 const full = left <= 0;
                 return (

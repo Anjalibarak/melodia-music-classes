@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { getTeacher, getInitials, formatINR, formatDate } from "@/lib/data";
+import { getInitials, formatINR, formatDate } from "@/lib/data";
 import { useStore } from "./StoreProvider";
 
 export default function BatchCard({ batch, onBook }) {
-  const { seatsTaken } = useStore();
-  const t = getTeacher(batch.teacherId);
+  const { seatsTaken, teachers } = useStore();
+  const t = teachers.find((item) => item.id === batch.teacherId) || { id: batch.teacherId, name: "", instrument: "" };
   const taken = Math.min(seatsTaken(batch.id), batch.seats);
   const left = batch.seats - taken;
   const full = left <= 0;

@@ -5,21 +5,18 @@ import { useSearchParams } from "next/navigation";
 import TeacherRow from "@/components/TeacherRow";
 import CompareBar from "@/components/CompareBar";
 import { useStore } from "@/components/StoreProvider";
-import { teachers, instruments, getTeacherStats } from "@/lib/data";
+import { instruments, getTeacherStats } from "@/lib/data";
 
 function TeachersInner() {
   const params = useSearchParams();
-  const { reviews, favorites } = useStore();
+  const { teachers, favorites } = useStore();
   const [instrument, setInstrument] = useState(params.get("instrument") || "All");
   const [savedOnly, setSavedOnly] = useState(false);
   const [q, setQ] = useState("");
   const [sort, setSort] = useState("rating");
   const [compareIds, setCompareIds] = useState([]);
 
-  const ratingOf = (t) => {
-    const extra = (reviews || []).filter((r) => r.teacherId === t.id);
-    return getTeacherStats(t, extra).rating;
-  };
+  const ratingOf = (t) => getTeacherStats(t).rating;
 
   const list = useMemo(() => {
     const l = teachers.filter(
@@ -34,7 +31,7 @@ function TeachersInner() {
       experience: (a, b) => b.experience - a.experience,
     };
     return [...l].sort(sorters[sort]);
-  }, [instrument, savedOnly, favorites, q, sort, reviews]);
+  }, [teachers, instrument, savedOnly, favorites, q, sort]);
 
   const toggleCompare = (id) => {
     setCompareIds((prev) =>

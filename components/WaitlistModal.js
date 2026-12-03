@@ -2,19 +2,20 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { getTeacher, formatDate } from "@/lib/data";
+import { formatDate } from "@/lib/data";
+import { validateStudentInput } from "@/lib/validate";
 import { useStore } from "./StoreProvider";
 
 // Details-only modal used when a batch is full and the student joins the waitlist.
 export default function WaitlistModal({ batch, onClose }) {
-  const { joinWaitlist } = useStore();
+  const { joinWaitlist, teachers } = useStore();
   const [form, setForm] = useState({ student: "", email: "", phone: "" });
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState("");
   const [joined, setJoined] = useState(null);
 
   if (!batch) return null;
-  const t = getTeacher(batch.teacherId);
+  const t = teachers.find((item) => item.id === batch.teacherId) || { name: "", instrument: "" };
 
   const update = (k) => (e) => {
     setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -22,20 +23,15 @@ export default function WaitlistModal({ batch, onClose }) {
     setSubmitError("");
   };
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
-    const nextErrors = {};
-    if (!form.student.trim()) nextErrors.student = "Please enter the student's name.";
-    if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) nextErrors.email = "Please enter a valid email address.";
-    if (!/^[6-9]\d{9}$/.test(form.phone.trim())) {
-      nextErrors.phone = "Enter a 10-digit Indian mobile number starting with 6-9.";
-    }
-    if (Object.keys(nextErrors).length > 0) {
-      setErrors(nextErrors);
+    const check = validateStudentInput(form);
+    if (!check.valid) {
+      setErrors(check.errors);
       return;
     }
 
-    const res = joinWaitlist({
+    const res = await joinWaitlist({
       batchId: batch.id,
       student: form.student.trim(),
       email: form.email.trim(),

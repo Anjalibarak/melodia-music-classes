@@ -4,11 +4,11 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useStore } from "@/components/StoreProvider";
-import { teachers, batches, formatINR, getTeacherStats } from "@/lib/data";
+import { formatINR, getTeacherStats } from "@/lib/data";
 
 function CompareInner() {
   const params = useSearchParams();
-  const { reviews } = useStore();
+  const { teachers, batches } = useStore();
   const ids = (params.get("ids") || "").split(",").filter(Boolean).slice(0, 3);
   const selected = ids.map((id) => teachers.find((t) => t.id === id)).filter(Boolean);
 
@@ -56,8 +56,7 @@ function CompareInner() {
               <tr>
                 <td><strong>Rating</strong></td>
                 {selected.map((t) => {
-                  const extra = (reviews || []).filter((r) => r.teacherId === t.id);
-                  const { rating, count } = getTeacherStats(t, extra);
+                  const { rating, count } = getTeacherStats(t);
                   return <td key={t.id}>{rating.toFixed(1)} / 5 ({count} reviews)</td>;
                 })}
               </tr>

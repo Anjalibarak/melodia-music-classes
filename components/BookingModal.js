@@ -2,15 +2,16 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { getTeacher, formatINR, formatDate } from "@/lib/data";
+import { formatINR, formatDate } from "@/lib/data";
 import { validateCoupon } from "@/lib/coupons";
+import { validateStudentInput } from "@/lib/validate";
 import { useStore } from "./StoreProvider";
 import WaitlistModal from "./WaitlistModal";
 
 const methods = ["UPI", "Card", "Net banking", "Pay later"];
 
 export default function BookingModal({ batch, onClose }) {
-  const { addBooking, seatsTaken, bookings } = useStore();
+  const { addBooking, seatsTaken, bookings, teachers } = useStore();
   const [step, setStep] = useState(1);
   const [form, setForm] = useState({
     student: "",
@@ -37,7 +38,7 @@ export default function BookingModal({ batch, onClose }) {
     return <WaitlistModal batch={batch} onClose={onClose} />;
   }
 
-  const t = getTeacher(batch.teacherId);
+  const t = teachers.find((item) => item.id === batch.teacherId) || { name: "", instrument: "" };
   const fee = form.trial ? 0 : batch.fee;
   const discount = form.trial ? 0 : appliedCoupon.discount;
   const discountedFee = Math.max(0, fee - discount);
@@ -59,14 +60,9 @@ export default function BookingModal({ batch, onClose }) {
 
   const next = (e) => {
     e.preventDefault();
-    const nextErrors = {};
-    if (!form.student.trim()) nextErrors.student = "Please enter the student's name.";
-    if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) nextErrors.email = "Please enter a valid email address.";
-    if (!/^[6-9]\d{9}$/.test(form.phone.trim())) {
-      nextErrors.phone = "Enter a 10-digit Indian mobile number starting with 6-9.";
-    }
-    if (Object.keys(nextErrors).length > 0) {
-      setErrors(nextErrors);
+    const check = validateStudentInput(form);
+    if (!check.valid) {
+      setErrors(check.errors);
       return;
     }
     setErrors({});
@@ -85,7 +81,7 @@ export default function BookingModal({ batch, onClose }) {
     setCouponMsg(res.code ? `Applied ${res.label}` : "");
   };
 
-  const confirm = () => {
+  const confirm = async () => {
     // Simulated payment failure: show error and Retry button, save nothing.
     if (!form.trial && !isPayLater && simulateFail) {
       setPaymentFailed(true);
@@ -101,7 +97,7 @@ export default function BookingModal({ batch, onClose }) {
       ? "Partial"
       : "Paid";
 
-    const res = addBooking({
+    const res = await addBooking({
       batchId: batch.id,
       student: form.student.trim(),
       email: form.email.trim(),
@@ -113,6 +109,7 @@ export default function BookingModal({ batch, onClose }) {
       amount: total,
       paidAmount: payNow,
       dueAmount: dueLater,
+      instalment: isPartial,
       method: form.trial ? "Free trial" : form.method,
       status,
     });

@@ -7,17 +7,16 @@ import BatchCard from "@/components/BatchCard";
 import BookingModal from "@/components/BookingModal";
 import ReviewForm from "@/components/ReviewForm";
 import { useStore } from "@/components/StoreProvider";
-import { getTeacher, getTeacherStats, getInitials, batches, formatINR } from "@/lib/data";
+import { getTeacherStats, getInitials, formatINR } from "@/lib/data";
 
 export default function TeacherProfile({ params }) {
   const { id } = use(params);
-  const t = getTeacher(id);
-  const { reviews: addedReviews, favorites, toggleFavorite } = useStore();
+  const { teachers, batches, favorites, toggleFavorite } = useStore();
   const [booking, setBooking] = useState(null);
+  const t = teachers.find((item) => item.id === id);
   if (!t) notFound();
   const myBatches = batches.filter((b) => b.teacherId === t.id);
-  const extra = (addedReviews || []).filter((r) => r.teacherId === t.id);
-  const { list: reviews, count, rating } = getTeacherStats(t, extra);
+  const { list: reviews, count, rating } = getTeacherStats(t);
   const isSaved = (favorites || []).includes(t.id);
 
   return (

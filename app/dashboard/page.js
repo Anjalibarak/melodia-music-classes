@@ -7,12 +7,12 @@ import StatusPill from "@/components/StatusPill";
 import Donut from "@/components/Donut";
 import RevenueChart from "@/components/RevenueChart";
 import ReceiptModal from "@/components/ReceiptModal";
-import { batches, getTeacher, teachers, formatINR, formatDate } from "@/lib/data";
+import { formatINR, formatDate } from "@/lib/data";
 import { downloadCSV } from "@/lib/csv";
 
 export default function DashboardPage() {
   const router = useRouter();
-  const { bookings, markPaid, reset, role, ready } = useStore();
+  const { teachers, batches, bookings, markPaid, reset, role, ready } = useStore();
   const [filter, setFilter] = useState("All");
   const [receipt, setReceipt] = useState(null);
 
@@ -22,11 +22,15 @@ export default function DashboardPage() {
 
   const rows = useMemo(
     () =>
-      bookings.map((bk) => {
-        const batch = batches.find((b) => b.id === bk.batchId);
-        return { ...bk, batch, teacher: getTeacher(batch.teacherId) };
-      }),
-    [bookings]
+      bookings
+        .map((bk) => {
+          const batch = batches.find((b) => b.id === bk.batchId);
+          if (!batch) return null;
+          const teacher = teachers.find((t) => t.id === batch.teacherId) || { id: batch.teacherId, name: "" };
+          return { ...bk, batch, teacher };
+        })
+        .filter(Boolean),
+    [bookings, batches, teachers]
   );
 
   if (role !== "admin") {
@@ -211,7 +215,7 @@ export default function DashboardPage() {
           </div>
         </div>
         <div>
-          <button className="btn btn-ghost btn-sm" onClick={() => confirm("Reset all demo data?") && reset()}>Reset demo data</button>
+          <button className="btn btn-ghost btn-sm" onClick={() => reset()}>Refresh data</button>
         </div>
       </section>
 

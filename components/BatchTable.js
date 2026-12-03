@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { formatDate, formatINR, getTeacher } from "@/lib/data";
+import { formatDate, formatINR } from "@/lib/data";
 import { useStore } from "./StoreProvider";
 
 const dayOrder = [
@@ -16,7 +16,7 @@ const dayOrder = [
 
 // Timetable view grouped by day of the week for the Batches page.
 export default function BatchTable({ batches, onBook }) {
-  const { seatsTaken } = useStore();
+  const { seatsTaken, teachers } = useStore();
 
   const groups = dayOrder
     .map((day) => ({
@@ -55,7 +55,7 @@ export default function BatchTable({ batches, onBook }) {
               </thead>
               <tbody>
                 {group.items.map((b) => {
-                  const t = getTeacher(b.teacherId);
+                  const t = teachers.find((item) => item.id === b.teacherId) || { id: b.teacherId, name: "", instrument: "" };
                   const taken = Math.min(seatsTaken(b.id), b.seats);
                   const left = b.seats - taken;
                   const full = left <= 0;

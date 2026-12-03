@@ -21,13 +21,13 @@ export default function ReviewForm({ teacherId }) {
     setSavedMsg("");
   };
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
     if (!form.name.trim() || !/^\S+@\S+\.\S+$/.test(form.email.trim()) || !form.text.trim()) {
       setError("Please fill in your name, booking email and review comment.");
       return;
     }
-    const res = addReview({ teacherId, ...form });
+    const res = await addReview({ teacherId, ...form });
     if (res?.error) {
       setError(res.error);
       return;

@@ -3,12 +3,14 @@
 import { useMemo, useState } from "react";
 import BatchTable from "@/components/BatchTable";
 import BookingModal from "@/components/BookingModal";
-import { batches, getTeacher, instruments } from "@/lib/data";
+import { useStore } from "@/components/StoreProvider";
+import { instruments } from "@/lib/data";
 
 const levels = ["All", "Beginner", "Intermediate", "Advanced"];
 const modes = ["All", "Online", "Studio"];
 
 export default function BatchesPage() {
+  const { batches, teachers } = useStore();
   const [instrument, setInstrument] = useState("All");
   const [level, setLevel] = useState("All");
   const [mode, setMode] = useState("All");
@@ -17,10 +19,10 @@ export default function BatchesPage() {
   const list = useMemo(
     () =>
       batches.filter((b) => {
-        const t = getTeacher(b.teacherId);
-        return (instrument === "All" || t.instrument === instrument) && (level === "All" || b.level === level) && (mode === "All" || b.mode === mode);
+        const t = teachers.find((item) => item.id === b.teacherId);
+        return (instrument === "All" || t?.instrument === instrument) && (level === "All" || b.level === level) && (mode === "All" || b.mode === mode);
       }),
-    [instrument, level, mode]
+    [batches, teachers, instrument, level, mode]
   );
 
   return (
