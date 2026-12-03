@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { readDb, updateDb } from "@/lib/db";
+import { isEphemeralHost, readDb, updateDb } from "@/lib/db";
 import { batchesClash } from "@/lib/clash";
 import { validateCoupon } from "@/lib/coupons";
 import { validateStudentInput } from "@/lib/validate";
@@ -8,7 +8,10 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   const db = await readDb();
-  return NextResponse.json({ bookings: db.bookings });
+  return NextResponse.json({
+    bookings: db.bookings,
+    storage: isEphemeralHost() ? "ephemeral" : "file",
+  });
 }
 
 export async function POST(req) {
