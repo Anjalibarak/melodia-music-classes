@@ -12,10 +12,19 @@ const methods = ["UPI", "Card", "Net banking", "Pay later"];
 export default function BookingModal({ batch, onClose }) {
   const { addBooking, seatsTaken, bookings } = useStore();
   const [step, setStep] = useState(1);
-  const [form, setForm] = useState({ student: "", email: "", phone: "", method: "UPI", trial: false });
+  const [form, setForm] = useState({
+    student: "",
+    email: "",
+    phone: "",
+    method: "UPI",
+    trial: false,
+    instalment: false,
+  });
   const [couponInput, setCouponInput] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState({ code: "", discount: 0, label: "" });
   const [couponMsg, setCouponMsg] = useState("");
+  const [simulateFail, setSimulateFail] = useState(false);
+  const [paymentFailed, setPaymentFailed] = useState(false);
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState("");
   const [done, setDone] = useState(null);
@@ -35,11 +44,17 @@ export default function BookingModal({ batch, onClose }) {
   const gst = Math.round(discountedFee * 0.18);
   const total = discountedFee + gst;
 
+  const isPayLater = !form.trial && form.method === "Pay later";
+  const isPartial = !form.trial && !isPayLater && form.instalment;
+  const payNow = form.trial ? 0 : isPayLater ? 0 : isPartial ? Math.round(total / 2) : total;
+  const dueLater = Math.max(0, total - payNow);
+
   const update = (k) => (e) => {
     const val = e.target.type === "checkbox" ? e.target.checked : e.target.value;
     setForm((f) => ({ ...f, [k]: val }));
     setErrors((err) => ({ ...err, [k]: "" }));
     setSubmitError("");
+    setPaymentFailed(false);
   };
 
   const next = (e) => {
@@ -71,6 +86,21 @@ export default function BookingModal({ batch, onClose }) {
   };
 
   const confirm = () => {
+    // Simulated payment failure: show error and Retry button, save nothing.
+    if (!form.trial && !isPayLater && simulateFail) {
+      setPaymentFailed(true);
+      return;
+    }
+    setPaymentFailed(false);
+
+    const status = form.trial
+      ? "Trial"
+      : isPayLater
+      ? "Pending"
+      : isPartial
+      ? "Partial"
+      : "Paid";
+
     const res = addBooking({
       batchId: batch.id,
       student: form.student.trim(),
@@ -81,8 +111,10 @@ export default function BookingModal({ batch, onClose }) {
       coupon: form.trial ? "" : appliedCoupon.code,
       gst,
       amount: total,
+      paidAmount: payNow,
+      dueAmount: dueLater,
       method: form.trial ? "Free trial" : form.method,
-      status: form.trial ? "Trial" : form.method === "Pay later" ? "Pending" : "Paid",
+      status,
     });
     if (res?.error) {
       setSubmitError(res.error);
@@ -173,23 +205,76 @@ export default function BookingModal({ batch, onClose }) {
                   )}
                   <div className="row-between muted"><span>GST (18%)</span><span>{formatINR(gst)}</span></div>
                   <div className="row-between bill-total"><span>Total</span><span>{formatINR(total)}</span></div>
+                  {isPartial && (
+                    <>
+                      <div className="row-between small"><span>Pay now (50%)</span><strong>{formatINR(payNow)}</strong></div>
+                      <div className="row-between small muted"><span>Due before 6th session</span><span>{formatINR(dueLater)}</span></div>
+                    </>
+                  )}
                 </div>
                 <div className="small muted">Choose payment method (demo — no real payment is taken)</div>
                 <div className="methods">
                   {methods.map((m) => (
-                    <button type="button" key={m} className={`method ${form.method === m ? "on" : ""}`} onClick={() => setForm((f) => ({ ...f, method: m }))}>
+                    <button
+                      type="button"
+                      key={m}
+                      className={`method ${form.method === m ? "on" : ""}`}
+                      onClick={() => {
+                        setForm((f) => ({ ...f, method: m }));
+                        setPaymentFailed(false);
+                      }}
+                    >
                       {m}
                     </button>
                   ))}
                 </div>
+                {!isPayLater && (
+                  <>
+                    <label className="check-row">
+                      <input type="checkbox" checked={form.instalment} onChange={update("instalment")} />
+                      <span>Pay in 2 instalments (50% now, 50% before 6th session)</span>
+                    </label>
+                    <label className="check-row">
+                      <input
+                        type="checkbox"
+                        checked={simulateFail}
+                        onChange={(e) => {
+                          setSimulateFail(e.target.checked);
+                          setPaymentFailed(false);
+                        }}
+                      />
+                      <span>Simulate payment failure (demo)</span>
+                    </label>
+                  </>
+                )}
               </>
+            )}
+
+            {paymentFailed && (
+              <div className="warn-banner row-between">
+                <span className="small">Payment failed (simulated error). Nothing was saved.</span>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-xs"
+                  onClick={() => {
+                    setSimulateFail(false);
+                    setPaymentFailed(false);
+                  }}
+                >
+                  Retry
+                </button>
+              </div>
             )}
 
             {submitError && <p className="text-danger small m0">{submitError}</p>}
             <div className="row-gap">
-              <button className="btn btn-ghost" onClick={() => { setSubmitError(""); setStep(1); }}>← Back</button>
+              <button className="btn btn-ghost" onClick={() => { setSubmitError(""); setPaymentFailed(false); setStep(1); }}>← Back</button>
               <button className="btn btn-primary grow" onClick={confirm}>
-                {form.trial ? "Confirm free trial" : form.method === "Pay later" ? "Reserve seat" : `Pay ${formatINR(total)}`}
+                {form.trial
+                  ? "Confirm free trial"
+                  : isPayLater
+                  ? "Reserve seat"
+                  : `Pay ${formatINR(payNow)}`}
               </button>
             </div>
           </div>
@@ -203,8 +288,10 @@ export default function BookingModal({ batch, onClose }) {
               Booking <strong>{done.id}</strong> · first class on {formatDate(batch.start)}.
               {done.status === "Trial"
                 ? " Free trial confirmed."
+                : done.status === "Partial"
+                ? ` Paid ${formatINR(done.paidAmount)} now; ${formatINR(done.dueAmount)} due later.`
                 : done.status === "Pending"
-                ? " Payment is pending — you can pay from the Payments dashboard."
+                ? " Payment is pending — you can settle it from the Payments dashboard."
                 : " Payment received."}
             </p>
             <div className="row-gap" style={{ justifyContent: "center" }}>

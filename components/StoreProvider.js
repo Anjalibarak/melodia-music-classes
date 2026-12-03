@@ -21,6 +21,9 @@ function nextBookingId(bookings) {
 function seedBooking(id, batchId, student, email, phone, bookedOn, status, method) {
   const fee = batches.find((b) => b.id === batchId)?.fee || 0;
   const gst = Math.round(fee * 0.18);
+  const amount = fee + gst;
+  const paidAmount = status === "Paid" ? amount : 0;
+  const dueAmount = status === "Paid" ? 0 : amount;
   return {
     id,
     batchId,
@@ -32,7 +35,9 @@ function seedBooking(id, batchId, student, email, phone, bookedOn, status, metho
     discount: 0,
     coupon: "",
     gst,
-    amount: fee + gst,
+    amount,
+    paidAmount,
+    dueAmount,
     refundAmount: 0,
     status,
     method,
@@ -186,6 +191,16 @@ export function StoreProvider({ children }) {
     }
 
     const id = nextBookingId(state.bookings);
+    const total = data.amount ?? 0;
+    const paidAmount =
+      typeof data.paidAmount === "number"
+        ? data.paidAmount
+        : data.status === "Paid"
+        ? total
+        : 0;
+    const dueAmount =
+      typeof data.dueAmount === "number" ? data.dueAmount : Math.max(0, total - paidAmount);
+
     const booking = {
       id,
       bookedOn: new Date().toISOString().slice(0, 10),
@@ -193,6 +208,8 @@ export function StoreProvider({ children }) {
       coupon: "",
       refundAmount: 0,
       ...data,
+      paidAmount,
+      dueAmount,
     };
     setState((s) => ({
       ...s,
@@ -283,7 +300,17 @@ export function StoreProvider({ children }) {
   const markPaid = (id) =>
     setState((s) => ({
       ...s,
-      bookings: s.bookings.map((b) => (b.id === id ? { ...b, status: "Paid", method: b.method === "Pay later" ? "UPI" : b.method } : b)),
+      bookings: s.bookings.map((b) =>
+        b.id === id
+          ? {
+              ...b,
+              status: "Paid",
+              paidAmount: b.amount,
+              dueAmount: 0,
+              method: b.method === "Pay later" ? "UPI" : b.method,
+            }
+          : b
+      ),
     }));
 
   const cancelBooking = (id) =>
@@ -318,6 +345,8 @@ export function StoreProvider({ children }) {
           coupon: "",
           gst,
           amount: batch.fee + gst,
+          paidAmount: 0,
+          dueAmount: batch.fee + gst,
           refundAmount: 0,
           status: "Pending",
           method: "Pay later",

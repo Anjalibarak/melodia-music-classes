@@ -158,7 +158,15 @@ export default function BookingsPage() {
                               {pct === null ? "—" : pct + "%"}
                             </strong>
                           </div>
-                          <div><span className="muted small">Amount</span><strong>{formatINR(bk.amount)}</strong></div>
+                          <div>
+                            <span className="muted small">Amount</span>
+                            <strong>{formatINR(bk.amount)}</strong>
+                            {bk.status === "Partial" && (
+                              <span className="small text-warn">
+                                Paid {formatINR(bk.paidAmount || 0)} · Due {formatINR(bk.dueAmount || 0)}
+                              </span>
+                            )}
+                          </div>
                         </div>
                         {!inactive && (
                           <button className="btn btn-ghost btn-sm" onClick={() => handleCancel(bk, batch)}>
