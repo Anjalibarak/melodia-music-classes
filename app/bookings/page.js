@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useStore } from "@/components/StoreProvider";
 import StatusPill from "@/components/StatusPill";
@@ -7,7 +8,19 @@ import { batches, getTeacher, getInitials, formatINR, formatDate, batchSessions 
 import { calculateRefund } from "@/lib/refund";
 
 export default function BookingsPage() {
-  const { bookings, waitlist, attendance, cancelBooking, studentEmail, setStudentEmail, role } = useStore();
+  const {
+    bookings,
+    waitlist,
+    attendance,
+    makeups,
+    requestMakeup,
+    cancelBooking,
+    studentEmail,
+    setStudentEmail,
+    role,
+  } = useStore();
+  const [makeupNote, setMakeupNote] = useState({});
+
   const isAdmin = role === "admin";
   const cleanEmail = studentEmail.trim().toLowerCase();
 
@@ -108,37 +121,104 @@ export default function BookingsPage() {
                 {mine.map((bk) => {
                   const batch = batches.find((b) => b.id === bk.batchId);
                   const t = getTeacher(batch.teacherId);
-                  const marks = Object.values(attendance[bk.id] || {});
+                  const map = attendance[bk.id] || {};
+                  const marks = Object.values(map);
                   const present = marks.filter((m) => m === "present").length;
                   const pct = marks.length ? Math.round((present / marks.length) * 100) : null;
+                  const lowAtt = marks.length >= 3 && pct < 75;
+                  const absentDates = Object.entries(map)
+                    .filter(([, val]) => val === "absent")
+                    .map(([date]) => date);
                   const sessions = batchSessions(batch);
                   const inactive = bk.status === "Cancelled" || bk.status === "Refunded";
+
                   return (
-                    <div key={bk.id} className={`panel booking-row ${inactive ? "dim" : ""}`}>
-                      <span className="avatar-circle" style={{ background: t.color || "var(--accent)" }}>
-                        {getInitials(t.name)}
-                      </span>
-                      <div className="grow">
-                        <div className="row-gap">
-                          <h3 className="m0">{batch.title}</h3>
-                          <StatusPill status={bk.status} />
+                    <div key={bk.id} className={`panel booking-card-row ${inactive ? "dim" : ""}`}>
+                      <div className="booking-row" style={{ padding: 0 }}>
+                        <span className="avatar-circle" style={{ background: t.color || "var(--accent)" }}>
+                          {getInitials(t.name)}
+                        </span>
+                        <div className="grow">
+                          <div className="row-gap">
+                            <h3 className="m0">{batch.title}</h3>
+                            <StatusPill status={bk.status} />
+                          </div>
+                          <div className="muted small">
+                            {bk.student} · with {t.name} · {batch.days}, {batch.time} · {batch.mode}
+                          </div>
+                          <div className="muted small">
+                            {bk.id} · {sessions.length} sessions, {formatDate(sessions[0])} – {formatDate(sessions[sessions.length - 1])}
+                            {bk.status === "Refunded" && bk.refundAmount > 0 ? ` · Refunded ${formatINR(bk.refundAmount)}` : ""}
+                          </div>
                         </div>
-                        <div className="muted small">
-                          {bk.student} · with {t.name} · {batch.days}, {batch.time} · {batch.mode}
+                        <div className="booking-stats">
+                          <div>
+                            <span className="muted small">Attendance</span>
+                            <strong className={lowAtt ? "text-danger" : ""}>
+                              {pct === null ? "—" : pct + "%"}
+                            </strong>
+                          </div>
+                          <div><span className="muted small">Amount</span><strong>{formatINR(bk.amount)}</strong></div>
                         </div>
-                        <div className="muted small">
-                          {bk.id} · {sessions.length} sessions, {formatDate(sessions[0])} – {formatDate(sessions[sessions.length - 1])}
-                          {bk.status === "Refunded" && bk.refundAmount > 0 ? ` · Refunded ${formatINR(bk.refundAmount)}` : ""}
-                        </div>
+                        {!inactive && (
+                          <button className="btn btn-ghost btn-sm" onClick={() => handleCancel(bk, batch)}>
+                            Cancel
+                          </button>
+                        )}
                       </div>
-                      <div className="booking-stats">
-                        <div><span className="muted small">Attendance</span><strong>{pct === null ? "—" : pct + "%"}</strong></div>
-                        <div><span className="muted small">Amount</span><strong>{formatINR(bk.amount)}</strong></div>
-                      </div>
-                      {!inactive && (
-                        <button className="btn btn-ghost btn-sm" onClick={() => handleCancel(bk, batch)}>
-                          Cancel
-                        </button>
+
+                      {lowAtt && (
+                        <div className="warn-banner small">
+                          Low attendance warning: {pct}% across {marks.length} marked sessions (minimum 75% recommended).
+                        </div>
+                      )}
+
+                      {!inactive && absentDates.length > 0 && (
+                        <div className="makeup-box">
+                          <div className="small"><strong>Missed sessions (make-up requests):</strong></div>
+                          <div className="stack" style={{ gap: 8, marginTop: 6 }}>
+                            {absentDates.map((d) => {
+                              const existing = (makeups || []).find(
+                                (m) => m.bookingId === bk.id && m.sessionDate === d
+                              );
+                              const key = `${bk.id}-${d}`;
+                              return (
+                                <div key={d} className="row-between wrap" style={{ gap: 8 }}>
+                                  <span className="small">{formatDate(d)}</span>
+                                  {existing ? (
+                                    <span className={`pill ${existing.status === "Approved" ? "pill-ok" : existing.status === "Rejected" ? "pill-muted" : "pill-warn"}`}>
+                                      Make-up: {existing.status}
+                                    </span>
+                                  ) : (
+                                    <div className="row-gap">
+                                      <input
+                                        className="mini-input"
+                                        placeholder="Reason (optional)"
+                                        value={makeupNote[key] || ""}
+                                        onChange={(e) => setMakeupNote((n) => ({ ...n, [key]: e.target.value }))}
+                                      />
+                                      <button
+                                        type="button"
+                                        className="btn btn-outline btn-xs"
+                                        onClick={() =>
+                                          requestMakeup({
+                                            bookingId: bk.id,
+                                            batchId: bk.batchId,
+                                            student: bk.student,
+                                            sessionDate: d,
+                                            reason: makeupNote[key] || "",
+                                          })
+                                        }
+                                      >
+                                        Request make-up
+                                      </button>
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
                       )}
                     </div>
                   );

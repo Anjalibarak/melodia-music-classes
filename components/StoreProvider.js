@@ -99,6 +99,7 @@ const seed = {
   waitlist: [],
   reviews: [],
   favorites: [],
+  makeups: [],
   // attendance[bookingId][date] = "present" | "absent"
   attendance: {
     "BK-1001": { "2026-11-16": "present", "2026-11-18": "present", "2026-11-23": "absent", "2026-11-25": "present" },
@@ -335,6 +336,33 @@ export function StoreProvider({ children }) {
       return { ...s, attendance: { ...s.attendance, [bookingId]: forBooking } };
     });
 
+  const requestMakeup = ({ bookingId, batchId, student, sessionDate, reason }) => {
+    const exists = state.makeups.some(
+      (m) => m.bookingId === bookingId && m.sessionDate === sessionDate
+    );
+    if (exists) {
+      return { error: "A make-up request already exists for this session." };
+    }
+    const item = {
+      id: "MK-" + (state.makeups.length + 1),
+      bookingId,
+      batchId,
+      student,
+      sessionDate,
+      reason: (reason || "").trim() || "Missed regular session",
+      status: "Pending",
+      requestedOn: new Date().toISOString().slice(0, 10),
+    };
+    setState((s) => ({ ...s, makeups: [item, ...s.makeups] }));
+    return item;
+  };
+
+  const updateMakeupStatus = (id, status) =>
+    setState((s) => ({
+      ...s,
+      makeups: s.makeups.map((m) => (m.id === id ? { ...m, status } : m)),
+    }));
+
   const reset = () => setState(seed);
 
   return (
@@ -353,6 +381,8 @@ export function StoreProvider({ children }) {
         markPaid,
         cancelBooking,
         setAttendance,
+        requestMakeup,
+        updateMakeupStatus,
         reset,
       }}
     >

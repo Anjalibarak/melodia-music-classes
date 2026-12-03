@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useStore } from "@/components/StoreProvider";
-import { batches, getTeacher, batchSessions } from "@/lib/data";
+import { batches, getTeacher, batchSessions, formatDate } from "@/lib/data";
+import { downloadCSV } from "@/lib/csv";
 
 function todayISO() {
   const now = new Date();
@@ -15,7 +16,7 @@ function todayISO() {
 
 export default function AttendancePage() {
   const router = useRouter();
-  const { bookings, attendance, setAttendance, role, teacherId, ready } = useStore();
+  const { bookings, attendance, setAttendance, makeups, updateMakeupStatus, role, teacherId, ready } = useStore();
   const allowed = role === "teacher" || role === "admin";
 
   const visibleBatches = useMemo(
@@ -67,6 +68,22 @@ export default function AttendancePage() {
   const overall = allMarks.length ? Math.round((allMarks.filter((m) => m === "present").length / allMarks.length) * 100) : 0;
   const sessionsHeld = sessions.filter((d) => roster.some((r) => attendance[r.id]?.[d])).length;
 
+  const exportCsv = () => {
+    const headers = ["Booking ID", "Student", ...sessions, "Attendance %"];
+    const rows = roster.map((r) => {
+      const s = stats(r.id);
+      const cells = sessions.map((d) => {
+        const v = attendance[r.id]?.[d];
+        return v === "present" ? "Present" : v === "absent" ? "Absent" : "";
+      });
+      return [r.id, r.name, ...cells, s.pct === null ? "-" : `${s.pct}%`];
+    });
+    downloadCSV(`attendance-${batch.id}.csv`, headers, rows);
+  };
+
+  const visibleBatchIds = new Set(visibleBatches.map((b) => b.id));
+  const batchMakeups = (makeups || []).filter((m) => visibleBatchIds.has(m.batchId));
+
   return (
     <>
       <section className="page-head">
@@ -88,6 +105,9 @@ export default function AttendancePage() {
               ))}
             </select>
           </label>
+          <button type="button" className="btn btn-outline btn-sm" onClick={exportCsv}>
+            Export CSV
+          </button>
         </div>
 
         <div className="summary-strip panel">
@@ -153,7 +173,62 @@ export default function AttendancePage() {
             </tbody>
           </table>
         </div>
-        <p className="muted small">Students below 75% attendance are highlighted in red. Future dates are disabled.</p>
+        <p className="muted small m0">Students below 75% attendance are highlighted in red. Future dates are disabled.</p>
+
+        <div className="panel">
+          <div className="day-head">
+            <h2 className="h3 m0">Make-up class requests</h2>
+            <span className="muted small">{batchMakeups.length} request{batchMakeups.length === 1 ? "" : "s"}</span>
+          </div>
+          {batchMakeups.length === 0 ? (
+            <div className="empty">No make-up requests yet.</div>
+          ) : (
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Student</th>
+                    <th>Batch</th>
+                    <th>Missed date</th>
+                    <th>Reason</th>
+                    <th>Status</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {batchMakeups.map((m) => {
+                    const b = batches.find((item) => item.id === m.batchId);
+                    return (
+                      <tr key={m.id}>
+                        <td><strong>{m.student}</strong><div className="muted small">{m.bookingId}</div></td>
+                        <td>{b?.title}</td>
+                        <td className="nowrap">{formatDate(m.sessionDate)}</td>
+                        <td>{m.reason}</td>
+                        <td>
+                          <span className={`pill ${m.status === "Approved" ? "pill-ok" : m.status === "Rejected" ? "pill-muted" : "pill-warn"}`}>
+                            {m.status}
+                          </span>
+                        </td>
+                        <td className="nowrap">
+                          {m.status === "Pending" && (
+                            <div className="row-gap">
+                              <button className="btn btn-primary btn-xs" onClick={() => updateMakeupStatus(m.id, "Approved")}>
+                                Approve
+                              </button>
+                              <button className="btn btn-outline btn-xs" onClick={() => updateMakeupStatus(m.id, "Rejected")}>
+                                Reject
+                              </button>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
       </section>
     </>
   );
