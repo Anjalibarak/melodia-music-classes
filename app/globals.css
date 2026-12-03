@@ -297,7 +297,8 @@ button, input, select { font: inherit; }
 .att-table .sticky { position: sticky; left: 0; background: #fff; text-align: left; min-width: 170px; padding-left: 18px; z-index: 1; white-space: nowrap; }
 .att-table th.sticky { background: #f2f1ff; }
 .att-cell { width: 34px; height: 34px; border-radius: 10px; border: 1.5px dashed var(--line); background: #fff; cursor: pointer; font-weight: 800; transition: transform 0.1s; }
-.att-cell:hover { transform: scale(1.08); border-color: var(--purple-500); }
+.att-cell:hover:not(:disabled) { transform: scale(1.08); border-color: var(--purple-500); }
+.att-cell.future, .att-cell:disabled { background: #f1f5f9; border-style: solid; border-color: #e2e8f0; color: #94a3b8; cursor: not-allowed; }
 .att-cell.present { background: var(--grad); color: #fff; border: 0; }
 .att-cell.absent { background: #fee2e2; color: var(--danger); border: 0; }
 

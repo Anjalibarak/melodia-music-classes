@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { formatINR } from "@/lib/data";
+import { formatINR, getTeacherStats } from "@/lib/data";
 
 export default function TeacherCard({ t }) {
+  const { rating } = getTeacherStats(t);
   return (
     <div className="card teacher-card">
       <div className="teacher-cover" style={{ background: t.gradient }}>
@@ -11,7 +12,7 @@ export default function TeacherCard({ t }) {
       <div className="card-body">
         <div className="row-between">
           <h3>{t.name}</h3>
-          <span className="rating">★ {t.rating.toFixed(1)}</span>
+          <span className="rating">★ {rating.toFixed(1)}</span>
         </div>
         <p className="muted small">{t.experience} yrs experience · {t.students}+ students</p>
         <div className="tags">

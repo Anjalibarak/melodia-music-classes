@@ -126,7 +126,9 @@ export default function DashboardPage() {
               <li><span>Teacher</span><strong>{receipt.teacher.name}</strong></li>
               <li><span>Date</span><strong>{formatDate(receipt.bookedOn)}</strong></li>
               <li><span>Method</span><strong>{receipt.method}</strong></li>
-              <li className="bill-total"><span>Amount paid</span><strong>{formatINR(receipt.amount)}</strong></li>
+              <li><span>Batch fee</span><strong>{formatINR(receipt.fee ?? receipt.batch.fee)}</strong></li>
+              <li><span>GST (18%)</span><strong>{formatINR(receipt.gst ?? Math.round((receipt.fee ?? receipt.batch.fee) * 0.18))}</strong></li>
+              <li className="bill-total"><span>Total paid</span><strong>{formatINR(receipt.amount)}</strong></li>
             </ul>
             <button className="btn btn-primary btn-block" onClick={() => window.print()}>Print receipt</button>
           </div>

@@ -11,7 +11,8 @@ export default function BookingModal({ batch, onClose }) {
   const { addBooking } = useStore();
   const [step, setStep] = useState(1);
   const [form, setForm] = useState({ student: "", email: "", phone: "", method: "UPI" });
-  const [error, setError] = useState("");
+  const [errors, setErrors] = useState({});
+  const [submitError, setSubmitError] = useState("");
   const [done, setDone] = useState(null);
 
   if (!batch) return null;
@@ -19,29 +20,46 @@ export default function BookingModal({ batch, onClose }) {
   const gst = Math.round(batch.fee * 0.18);
   const total = batch.fee + gst;
 
-  const update = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const update = (k) => (e) => {
+    setForm((f) => ({ ...f, [k]: e.target.value }));
+    setErrors((err) => ({ ...err, [k]: "" }));
+    setSubmitError("");
+  };
 
   const next = (e) => {
     e.preventDefault();
-    if (!form.student.trim() || !/^\S+@\S+\.\S+$/.test(form.email) || form.phone.trim().length < 8) {
-      setError("Please enter a name, a valid email and a phone number.");
+    const nextErrors = {};
+    if (!form.student.trim()) nextErrors.student = "Please enter the student's name.";
+    if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) nextErrors.email = "Please enter a valid email address.";
+    if (!/^[6-9]\d{9}$/.test(form.phone.trim())) {
+      nextErrors.phone = "Enter a 10-digit Indian mobile number starting with 6-9.";
+    }
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
       return;
     }
-    setError("");
+    setErrors({});
+    setSubmitError("");
     setStep(2);
   };
 
   const confirm = () => {
-    const b = addBooking({
+    const res = addBooking({
       batchId: batch.id,
       student: form.student.trim(),
       email: form.email.trim(),
       phone: form.phone.trim(),
+      fee: batch.fee,
+      gst,
       amount: total,
       method: form.method,
       status: form.method === "Pay later" ? "Pending" : "Paid",
     });
-    setDone(b);
+    if (res?.error) {
+      setSubmitError(res.error);
+      return;
+    }
+    setDone(res);
     setStep(3);
   };
 
@@ -65,11 +83,22 @@ export default function BookingModal({ batch, onClose }) {
         </div>
 
         {step === 1 && (
-          <form onSubmit={next} className="form">
-            <label>Student name<input value={form.student} onChange={update("student")} placeholder="e.g. Priya Sharma" /></label>
-            <label>Email<input type="email" value={form.email} onChange={update("email")} placeholder="you@example.com" /></label>
-            <label>Phone<input value={form.phone} onChange={update("phone")} placeholder="10-digit mobile number" /></label>
-            {error && <p className="text-danger small">{error}</p>}
+          <form onSubmit={next} className="form" noValidate>
+            <label>
+              Student name
+              <input value={form.student} onChange={update("student")} placeholder="e.g. Priya Sharma" />
+              {errors.student && <span className="text-danger small">{errors.student}</span>}
+            </label>
+            <label>
+              Email
+              <input type="email" value={form.email} onChange={update("email")} placeholder="you@example.com" />
+              {errors.email && <span className="text-danger small">{errors.email}</span>}
+            </label>
+            <label>
+              Phone
+              <input value={form.phone} onChange={update("phone")} placeholder="10-digit mobile number" maxLength={10} />
+              {errors.phone && <span className="text-danger small">{errors.phone}</span>}
+            </label>
             <button className="btn btn-primary btn-block">Continue to payment →</button>
           </form>
         )}
@@ -89,8 +118,9 @@ export default function BookingModal({ batch, onClose }) {
                 </button>
               ))}
             </div>
+            {submitError && <p className="text-danger small m0">{submitError}</p>}
             <div className="row-gap">
-              <button className="btn btn-ghost" onClick={() => setStep(1)}>← Back</button>
+              <button className="btn btn-ghost" onClick={() => { setSubmitError(""); setStep(1); }}>← Back</button>
               <button className="btn btn-primary grow" onClick={confirm}>
                 {form.method === "Pay later" ? "Reserve seat" : `Pay ${formatINR(total)}`}
               </button>

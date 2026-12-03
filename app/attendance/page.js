@@ -4,8 +4,13 @@ import { useMemo, useState } from "react";
 import { useStore } from "@/components/StoreProvider";
 import { batches, getTeacher, batchSessions } from "@/lib/data";
 
-// Demo classmates so each batch roster looks realistic alongside real bookings.
-const demoNames = ["Aditi", "Rahul", "Sneha", "Karan", "Tanvi", "Dev", "Zoya", "Om", "Ira", "Yash", "Mira", "Neil"];
+function todayISO() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
 
 export default function AttendancePage() {
   const { bookings, attendance, setAttendance } = useStore();
@@ -13,15 +18,16 @@ export default function AttendancePage() {
   const batch = batches.find((b) => b.id === batchId);
   const t = getTeacher(batch.teacherId);
   const sessions = useMemo(() => batchSessions(batch), [batch]);
+  const today = todayISO();
 
-  const roster = useMemo(() => {
-    const real = bookings
-      .filter((b) => b.batchId === batchId && b.status !== "Cancelled" && b.status !== "Refunded")
-      .map((b) => ({ id: b.id, name: b.student, real: true }));
-    const fillers = Math.max(0, Math.min(batch.booked, batch.seats) - real.length);
-    const demo = demoNames.slice(0, fillers).map((n, i) => ({ id: `demo-${batchId}-${i}`, name: n, real: false }));
-    return [...real, ...demo];
-  }, [bookings, batchId, batch]);
+  // Only real active bookings appear in the attendance register.
+  const roster = useMemo(
+    () =>
+      bookings
+        .filter((b) => b.batchId === batchId && b.status !== "Cancelled" && b.status !== "Refunded")
+        .map((b) => ({ id: b.id, name: b.student })),
+    [bookings, batchId]
+  );
 
   const stats = (id) => {
     const marks = Object.values(attendance[id] || {});
@@ -39,7 +45,7 @@ export default function AttendancePage() {
         <div className="container">
           <span className="eyebrow light">Attendance</span>
           <h1>Attendance register</h1>
-          <p>Mark students present or absent for every session. Click a cell to toggle: ✓ present → ✕ absent → blank.</p>
+          <p>Mark students present or absent for past or today&apos;s sessions. Click a cell to cycle: blank → ✓ present → ✕ absent → blank.</p>
         </div>
       </section>
       <section className="container section-sm">
@@ -82,17 +88,21 @@ export default function AttendancePage() {
                   <tr key={r.id}>
                     <td className="sticky">
                       <strong>{r.name}</strong>
-                      {r.real && <span className="pill pill-soft xs">booked</span>}
+                      <span className="muted small" style={{ marginLeft: 6 }}>{r.id}</span>
                     </td>
                     {sessions.map((d) => {
                       const v = attendance[r.id]?.[d];
-                      const nextVal = v === undefined ? "present" : v === "present" ? "absent" : v;
+                      const isFuture = d > today;
+                      // Clear click cycle: blank -> present -> absent -> blank
+                      const nextVal = !v ? "present" : v === "present" ? "absent" : null;
                       return (
                         <td key={d}>
                           <button
-                            className={`att-cell ${v || ""}`}
+                            className={`att-cell ${v || ""} ${isFuture ? "future" : ""}`}
+                            disabled={isFuture}
                             onClick={() => setAttendance(r.id, d, nextVal)}
-                            aria-label={`${r.name} ${d} ${v || "unmarked"}`}
+                            title={isFuture ? "Future session cannot be marked yet" : "Click to cycle attendance"}
+                            aria-label={`${r.name} ${d} ${isFuture ? "future" : v || "unmarked"}`}
                           >
                             {v === "present" ? "✓" : v === "absent" ? "✕" : ""}
                           </button>
@@ -113,7 +123,7 @@ export default function AttendancePage() {
             </tbody>
           </table>
         </div>
-        <p className="muted small">Students below 75% attendance are highlighted in red.</p>
+        <p className="muted small">Students below 75% attendance are highlighted in red. Future dates are disabled.</p>
       </section>
     </>
   );

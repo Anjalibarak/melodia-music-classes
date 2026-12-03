@@ -6,7 +6,11 @@ import StatusPill from "@/components/StatusPill";
 import { batches, getTeacher, formatINR, formatDate, batchSessions } from "@/lib/data";
 
 export default function BookingsPage() {
-  const { bookings, attendance, cancelBooking } = useStore();
+  const { bookings, attendance, cancelBooking, studentEmail, setStudentEmail } = useStore();
+  const cleanEmail = studentEmail.trim().toLowerCase();
+  const mine = cleanEmail
+    ? bookings.filter((b) => b.email.trim().toLowerCase() === cleanEmail)
+    : [];
 
   return (
     <>
@@ -18,13 +22,35 @@ export default function BookingsPage() {
         </div>
       </section>
       <section className="container section-sm">
-        {bookings.length === 0 ? (
+        <div className="toolbar card">
+          <label className="filter grow">
+            <span>Enter the email you booked with</span>
+            <input
+              type="email"
+              className="search"
+              placeholder="e.g. priya@example.com"
+              value={studentEmail}
+              onChange={(e) => setStudentEmail(e.target.value)}
+            />
+          </label>
+          {studentEmail && (
+            <button className="btn btn-ghost btn-sm" onClick={() => setStudentEmail("")}>
+              Clear
+            </button>
+          )}
+        </div>
+
+        {!cleanEmail ? (
           <div className="empty card">
-            No bookings yet. <Link href="/batches" className="link">Browse batches →</Link>
+            Enter the email you used while booking to view your batches.
+          </div>
+        ) : mine.length === 0 ? (
+          <div className="empty card">
+            No bookings found for <strong>{studentEmail}</strong>. <Link href="/batches" className="link">Browse batches →</Link>
           </div>
         ) : (
           <div className="stack">
-            {bookings.map((bk) => {
+            {mine.map((bk) => {
               const batch = batches.find((b) => b.id === bk.batchId);
               const t = getTeacher(batch.teacherId);
               const marks = Object.values(attendance[bk.id] || {});

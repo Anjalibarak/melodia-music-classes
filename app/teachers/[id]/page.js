@@ -5,13 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import BatchCard from "@/components/BatchCard";
 import BookingModal from "@/components/BookingModal";
-import { getTeacher, batches, formatINR } from "@/lib/data";
-
-const reviews = [
-  { name: "Neha", text: "Patient and super clear. My daughter looks forward to every class!", stars: 5 },
-  { name: "Vikram", text: "Structured lessons and great feedback after every session.", stars: 5 },
-  { name: "Riya", text: "I went from zero to playing full songs in two months.", stars: 4 },
-];
+import { getTeacher, getTeacherStats, batches, formatINR } from "@/lib/data";
 
 export default function TeacherProfile({ params }) {
   const { id } = use(params);
@@ -19,6 +13,7 @@ export default function TeacherProfile({ params }) {
   const [booking, setBooking] = useState(null);
   if (!t) notFound();
   const myBatches = batches.filter((b) => b.teacherId === t.id);
+  const { list: reviews, count, rating } = getTeacherStats(t);
 
   return (
     <>
@@ -30,7 +25,7 @@ export default function TeacherProfile({ params }) {
             <div>
               <span className="pill pill-light">{t.instrument} teacher</span>
               <h1>{t.name}</h1>
-              <p className="profile-sub">★ {t.rating.toFixed(1)} ({t.reviews} reviews) · {t.experience} years · {t.languages.join(", ")}</p>
+              <p className="profile-sub">★ {rating.toFixed(1)} ({count} reviews) · {t.experience} years · {t.languages.join(", ")}</p>
             </div>
           </div>
         </div>

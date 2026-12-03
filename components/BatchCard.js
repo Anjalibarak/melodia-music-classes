@@ -45,7 +45,7 @@ export default function BatchCard({ batch, onBook }) {
         <div className="row-between card-foot">
           <span><strong className="price">{formatINR(batch.fee)}</strong><span className="muted small"> total</span></span>
           <button className="btn btn-primary btn-sm" disabled={full} onClick={() => onBook(batch)}>
-            {full ? "Join waitlist" : "Book batch"}
+            {full ? "Batch full" : "Book batch"}
           </button>
         </div>
       </div>

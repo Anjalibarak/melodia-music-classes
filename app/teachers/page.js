@@ -3,7 +3,7 @@
 import { Suspense, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import TeacherCard from "@/components/TeacherCard";
-import { teachers, instruments } from "@/lib/data";
+import { teachers, instruments, getTeacherStats } from "@/lib/data";
 
 function TeachersInner() {
   const params = useSearchParams();
@@ -18,7 +18,7 @@ function TeachersInner() {
         (t.name + t.instrument + t.specialties.join(" ")).toLowerCase().includes(q.toLowerCase())
     );
     const sorters = {
-      rating: (a, b) => b.rating - a.rating,
+      rating: (a, b) => getTeacherStats(b).rating - getTeacherStats(a).rating,
       priceLow: (a, b) => a.price - b.price,
       experience: (a, b) => b.experience - a.experience,
     };

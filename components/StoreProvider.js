@@ -4,19 +4,75 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { batches } from "@/lib/data";
 
 const StoreContext = createContext(null);
-const KEY = "melodia-store-v1";
+// Bumped key so old seed data without fee/gst fields does not clash.
+const KEY = "melodia-store-v2";
+
+// Helper to build a seed booking with matching fee, 18% GST and total amount.
+function seedBooking(id, batchId, student, email, phone, bookedOn, status, method) {
+  const fee = batches.find((b) => b.id === batchId)?.fee || 0;
+  const gst = Math.round(fee * 0.18);
+  return { id, batchId, student, email, phone, bookedOn, fee, gst, amount: fee + gst, status, method };
+}
 
 const seed = {
+  studentEmail: "",
   bookings: [
-    { id: "BK-1001", batchId: "b1", student: "Priya Sharma", email: "priya@example.com", phone: "98xxxxxx01", bookedOn: "2026-11-18", amount: 9600, status: "Paid", method: "UPI" },
-    { id: "BK-1002", batchId: "b6", student: "Priya Sharma", email: "priya@example.com", phone: "98xxxxxx01", bookedOn: "2026-11-21", amount: 8000, status: "Paid", method: "Card" },
-    { id: "BK-1003", batchId: "b3", student: "Arjun Nair", email: "arjun@example.com", phone: "98xxxxxx02", bookedOn: "2026-11-24", amount: 6400, status: "Pending", method: "Pay later" },
-    { id: "BK-1004", batchId: "b8", student: "Ishaan Gupta", email: "ishaan@example.com", phone: "98xxxxxx03", bookedOn: "2026-11-26", amount: 9900, status: "Paid", method: "Net banking" },
+    // b1 (5 booked / 8 seats)
+    seedBooking("BK-1001", "b1", "Priya Sharma", "priya@example.com", "9810000001", "2026-10-18", "Paid", "UPI"),
+    seedBooking("BK-1002", "b1", "Aditi Verma", "aditi@example.com", "9810000002", "2026-10-22", "Paid", "Card"),
+    seedBooking("BK-1003", "b1", "Rahul Menon", "rahul@example.com", "9810000003", "2026-11-02", "Paid", "UPI"),
+    seedBooking("BK-1004", "b1", "Sneha Kulkarni", "sneha@example.com", "9810000004", "2026-11-05", "Paid", "Net banking"),
+    seedBooking("BK-1005", "b1", "Karan Malhotra", "karan@example.com", "9810000005", "2026-11-10", "Pending", "Pay later"),
+    // b2 (6 booked / 6 seats - full)
+    seedBooking("BK-1006", "b2", "Tanvi Bhatia", "tanvi@example.com", "9810000006", "2026-10-25", "Paid", "Card"),
+    seedBooking("BK-1007", "b2", "Devika Rao", "devika@example.com", "9810000007", "2026-11-03", "Paid", "UPI"),
+    seedBooking("BK-1008", "b2", "Zoya Khan", "zoya@example.com", "9810000008", "2026-11-08", "Paid", "UPI"),
+    seedBooking("BK-1009", "b2", "Omkar Joshi", "omkar@example.com", "9810000009", "2026-11-12", "Paid", "Net banking"),
+    seedBooking("BK-1010", "b2", "Ira Deshmukh", "ira@example.com", "9810000010", "2026-11-15", "Paid", "Card"),
+    seedBooking("BK-1011", "b2", "Yash Tiwari", "yash@example.com", "9810000011", "2026-11-19", "Paid", "UPI"),
+    // b3 (4 booked / 10 seats)
+    seedBooking("BK-1012", "b3", "Arjun Nair", "arjun@example.com", "9810000012", "2026-11-24", "Pending", "Pay later"),
+    seedBooking("BK-1013", "b3", "Neha Kapoor", "neha@example.com", "9810000013", "2026-11-14", "Paid", "UPI"),
+    seedBooking("BK-1014", "b3", "Siddharth Patel", "siddharth@example.com", "9810000014", "2026-11-18", "Paid", "Card"),
+    seedBooking("BK-1015", "b3", "Mira Jain", "mira@example.com", "9810000015", "2026-11-21", "Paid", "UPI"),
+    // b4 (2 booked / 6 seats)
+    seedBooking("BK-1016", "b4", "Neil D'Costa", "neil@example.com", "9810000016", "2026-11-17", "Paid", "Card"),
+    seedBooking("BK-1017", "b4", "Kavya Reddy", "kavya@example.com", "9810000017", "2026-11-20", "Pending", "Pay later"),
+    // b5 (3 booked / 6 seats)
+    seedBooking("BK-1018", "b5", "Ananya Venkat", "ananya.v@example.com", "9810000018", "2026-10-29", "Paid", "Net banking"),
+    seedBooking("BK-1019", "b5", "Vikram Sen", "vikram@example.com", "9810000019", "2026-11-06", "Paid", "UPI"),
+    seedBooking("BK-1020", "b5", "Meghna Thomas", "meghna@example.com", "9810000020", "2026-11-11", "Paid", "Card"),
+    // b6 (9 booked / 12 seats)
+    seedBooking("BK-1021", "b6", "Priya Sharma", "priya@example.com", "9810000001", "2026-11-21", "Paid", "Card"),
+    seedBooking("BK-1022", "b6", "Riya Gupta", "riya@example.com", "9810000022", "2026-10-20", "Paid", "UPI"),
+    seedBooking("BK-1023", "b6", "Harsh Dubey", "harsh@example.com", "9810000023", "2026-10-24", "Paid", "UPI"),
+    seedBooking("BK-1024", "b6", "Sanya Arora", "sanya@example.com", "9810000024", "2026-11-01", "Paid", "Net banking"),
+    seedBooking("BK-1025", "b6", "Kabir Sethi", "kabir.s@example.com", "9810000025", "2026-11-04", "Paid", "UPI"),
+    seedBooking("BK-1026", "b6", "Pooja Hegde", "pooja@example.com", "9810000026", "2026-11-07", "Paid", "Card"),
+    seedBooking("BK-1027", "b6", "Nikhil Sharma", "nikhil@example.com", "9810000027", "2026-11-13", "Pending", "Pay later"),
+    seedBooking("BK-1028", "b6", "Diya Chatterjee", "diya@example.com", "9810000028", "2026-11-16", "Paid", "UPI"),
+    seedBooking("BK-1029", "b6", "Aryan Bansal", "aryan@example.com", "9810000029", "2026-11-22", "Paid", "UPI"),
+    // b7 (5 booked / 8 seats)
+    seedBooking("BK-1030", "b7", "Shruti Iyer", "shruti@example.com", "9810000030", "2026-11-05", "Paid", "Net banking"),
+    seedBooking("BK-1031", "b7", "Varun Khanna", "varun@example.com", "9810000031", "2026-11-09", "Paid", "UPI"),
+    seedBooking("BK-1032", "b7", "Esha Roy", "esha@example.com", "9810000032", "2026-11-12", "Paid", "Card"),
+    seedBooking("BK-1033", "b7", "Pranav Nambiar", "pranav@example.com", "9810000033", "2026-11-15", "Pending", "Pay later"),
+    seedBooking("BK-1034", "b7", "Nandini Bose", "nandini@example.com", "9810000034", "2026-11-23", "Paid", "UPI"),
+    // b8 (1 booked / 5 seats)
+    seedBooking("BK-1035", "b8", "Ishaan Gupta", "ishaan@example.com", "9810000035", "2026-11-26", "Paid", "Net banking"),
+    // b9 (6 booked / 10 seats)
+    seedBooking("BK-1036", "b9", "Rohan Lal", "rohan.l@example.com", "9810000036", "2026-10-30", "Paid", "UPI"),
+    seedBooking("BK-1037", "b9", "Gauri Pawar", "gauri@example.com", "9810000037", "2026-11-04", "Paid", "Card"),
+    seedBooking("BK-1038", "b9", "Tushar Saxena", "tushar@example.com", "9810000038", "2026-11-09", "Paid", "UPI"),
+    seedBooking("BK-1039", "b9", "Kritika Sinha", "kritika@example.com", "9810000039", "2026-11-14", "Paid", "Net banking"),
+    seedBooking("BK-1040", "b9", "Aman Bedi", "aman@example.com", "9810000040", "2026-11-19", "Pending", "Pay later"),
+    seedBooking("BK-1041", "b9", "Lavanya Pillai", "lavanya@example.com", "9810000041", "2026-11-27", "Paid", "UPI"),
   ],
   // attendance[bookingId][date] = "present" | "absent"
   attendance: {
-    "BK-1001": { "2026-12-07": "present", "2026-12-09": "present", "2026-12-14": "absent" },
-    "BK-1002": { "2026-12-09": "present", "2026-12-12": "present" },
+    "BK-1001": { "2026-11-16": "present", "2026-11-18": "present", "2026-11-23": "absent", "2026-11-25": "present" },
+    "BK-1002": { "2026-11-16": "present", "2026-11-18": "absent", "2026-11-23": "present" },
+    "BK-1021": { "2026-11-25": "present", "2026-11-28": "present" },
   },
 };
 
@@ -27,7 +83,7 @@ export function StoreProvider({ children }) {
   useEffect(() => {
     try {
       const saved = localStorage.getItem(KEY);
-      if (saved) setState(JSON.parse(saved));
+      if (saved) setState({ ...seed, ...JSON.parse(saved) });
     } catch {}
     setReady(true);
   }, []);
@@ -39,23 +95,42 @@ export function StoreProvider({ children }) {
     } catch {}
   }, [state, ready]);
 
-  const seatsTaken = (batchId) => {
-    const base = batches.find((b) => b.id === batchId)?.booked ?? 0;
-    // seed bookings are already counted in the base numbers; cancelled/refunded bookings free their seat
-    const inactive = (b) => b.status === "Cancelled" || b.status === "Refunded";
-    const isSeed = (b) => seed.bookings.some((s) => s.id === b.id);
-    const mine = state.bookings.filter((b) => b.batchId === batchId);
-    const added = mine.filter((b) => !isSeed(b) && !inactive(b)).length;
-    const released = mine.filter((b) => isSeed(b) && inactive(b)).length;
-    return Math.max(0, base + added - released);
-  };
+  // Every active booking represents one taken seat.
+  const seatsTaken = (batchId) =>
+    state.bookings.filter(
+      (b) => b.batchId === batchId && b.status !== "Cancelled" && b.status !== "Refunded"
+    ).length;
 
   const addBooking = (data) => {
-    const id = "BK-" + Date.now().toString().slice(-6);
+    const email = data.email.trim().toLowerCase();
+    const duplicate = state.bookings.some(
+      (b) =>
+        b.batchId === data.batchId &&
+        b.email.trim().toLowerCase() === email &&
+        b.status !== "Cancelled" &&
+        b.status !== "Refunded"
+    );
+    if (duplicate) {
+      return { error: "This email already has an active booking for this batch." };
+    }
+
+    // Generate next sequential BK- number instead of timestamp.
+    const maxNum = state.bookings.reduce((max, b) => {
+      const n = parseInt(String(b.id).replace("BK-", ""), 10);
+      return Number.isNaN(n) ? max : Math.max(max, n);
+    }, 1000);
+    const id = "BK-" + (maxNum + 1);
     const booking = { id, bookedOn: new Date().toISOString().slice(0, 10), ...data };
-    setState((s) => ({ ...s, bookings: [booking, ...s.bookings] }));
+    setState((s) => ({
+      ...s,
+      studentEmail: data.email.trim(),
+      bookings: [booking, ...s.bookings],
+    }));
     return booking;
   };
+
+  const setStudentEmail = (studentEmail) =>
+    setState((s) => ({ ...s, studentEmail }));
 
   const markPaid = (id) =>
     setState((s) => ({
@@ -72,7 +147,7 @@ export function StoreProvider({ children }) {
   const setAttendance = (bookingId, date, value) =>
     setState((s) => {
       const forBooking = { ...(s.attendance[bookingId] || {}) };
-      if (forBooking[date] === value) delete forBooking[date];
+      if (!value || forBooking[date] === value) delete forBooking[date];
       else forBooking[date] = value;
       return { ...s, attendance: { ...s.attendance, [bookingId]: forBooking } };
     });
@@ -80,7 +155,19 @@ export function StoreProvider({ children }) {
   const reset = () => setState(seed);
 
   return (
-    <StoreContext.Provider value={{ ...state, ready, seatsTaken, addBooking, markPaid, cancelBooking, setAttendance, reset }}>
+    <StoreContext.Provider
+      value={{
+        ...state,
+        ready,
+        seatsTaken,
+        addBooking,
+        setStudentEmail,
+        markPaid,
+        cancelBooking,
+        setAttendance,
+        reset,
+      }}
+    >
       {children}
     </StoreContext.Provider>
   );
