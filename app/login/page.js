@@ -45,7 +45,7 @@ function LoginInner() {
       setError(res.error);
       return;
     }
-    router.push("/bookings");
+    router.push("/");
   };
 
   const handlePortalSubmit = (e) => {

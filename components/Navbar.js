@@ -21,12 +21,12 @@ export default function Navbar() {
   const [open, setOpen] = useState(false);
   const currentRole = user?.role || "guest";
   const isActive = (href) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
-  const links = allLinks.filter((l) => l.roles.includes(currentRole));
+  const links = user ? allLinks.filter((l) => l.roles.includes(currentRole)) : [];
 
   return (
     <header className="nav">
       <div className="container nav-inner">
-        <Link href="/" className="brand" onClick={() => setOpen(false)}>
+        <Link href={user ? "/" : "/login"} className="brand" onClick={() => setOpen(false)}>
           <span className="brand-mark">♪</span>
           <span>Melodia</span>
         </Link>
@@ -40,9 +40,11 @@ export default function Navbar() {
             </Link>
           ))}
           <RoleSwitcher onNavigate={() => setOpen(false)} />
-          <Link href="/batches" className="btn btn-primary btn-sm" onClick={() => setOpen(false)}>
-            Book a class
-          </Link>
+          {user && (
+            <Link href="/batches" className="btn btn-primary btn-sm" onClick={() => setOpen(false)}>
+              Book a class
+            </Link>
+          )}
         </nav>
       </div>
     </header>

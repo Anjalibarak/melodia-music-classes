@@ -1,6 +1,7 @@
 import "./globals.css";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
+import AuthGate from "@/components/AuthGate";
 import { StoreProvider } from "@/components/StoreProvider";
 
 export const metadata = {
@@ -14,7 +15,7 @@ export default function RootLayout({ children }) {
       <body>
         <StoreProvider>
           <Navbar />
-          <main>{children}</main>
+          <main><AuthGate>{children}</AuthGate></main>
           <footer className="footer">
             <div className="container footer-inner">
               <div>
