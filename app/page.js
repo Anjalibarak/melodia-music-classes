@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -8,7 +9,7 @@ import { useStore } from "@/components/StoreProvider";
 import { instruments, formatDate, formatINR } from "@/lib/data";
 
 export default function Home() {
-  const { seatsTaken, teachers, batches, dbError } = useStore();
+  const { seatsTaken, teachers, batches } = useStore();
   const [booking, setBooking] = useState(null);
 
   const today = new Date().toISOString().slice(0, 10);
@@ -26,11 +27,6 @@ export default function Home() {
     <>
       <section className="hero-plain">
         <div className="container">
-          {dbError && (
-            <div className="warn-banner small" style={{ marginBottom: 14 }}>
-              Backend note: {dbError}
-            </div>
-          )}
           <h1>Melodia music classes</h1>
           <p className="lead">
             Small-group instrument batches with fixed weekly schedules, attendance tracking and fee management.
