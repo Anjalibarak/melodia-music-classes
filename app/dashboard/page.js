@@ -1,14 +1,20 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useStore } from "@/components/StoreProvider";
 import StatusPill from "@/components/StatusPill";
 import { batches, getTeacher, teachers, formatINR, formatDate } from "@/lib/data";
 
 export default function DashboardPage() {
-  const { bookings, markPaid, reset } = useStore();
+  const router = useRouter();
+  const { bookings, markPaid, reset, role, ready } = useStore();
   const [filter, setFilter] = useState("All");
   const [receipt, setReceipt] = useState(null);
+
+  useEffect(() => {
+    if (ready && role !== "admin") router.replace("/not-allowed");
+  }, [ready, role, router]);
 
   const rows = useMemo(
     () =>
@@ -18,6 +24,14 @@ export default function DashboardPage() {
       }),
     [bookings]
   );
+
+  if (role !== "admin") {
+    return (
+      <section className="container section-sm">
+        <div className="empty panel">Not allowed for this role.</div>
+      </section>
+    );
+  }
 
   const sum = (status) => rows.filter((r) => r.status === status).reduce((a, r) => a + r.amount, 0);
   const collected = sum("Paid");

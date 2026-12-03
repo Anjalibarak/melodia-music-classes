@@ -111,6 +111,8 @@ button, input, select, textarea { font: inherit; }
 .nav-links a:not(.btn):hover { color: var(--accent); background: var(--accent-soft); }
 .nav-links a.active { color: var(--accent-dark); background: var(--accent-soft); font-weight: 600; }
 .nav-links .btn { margin-left: 6px; }
+.role-switcher { display: flex; align-items: center; gap: 6px; margin-left: 4px; }
+.role-switcher select { padding: 5px 8px; font-size: 0.84rem; }
 .nav-toggle { display: none; background: #f3f4f6; color: var(--ink); border: 1px solid var(--line); width: 38px; height: 38px; border-radius: var(--radius); font-size: 1.1rem; cursor: pointer; }
 
 /* Hero & Page heads (flat) */

@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState } from "react";
-import { batches, batchesClash } from "@/lib/data";
+import { batches, batchesClash, teachers } from "@/lib/data";
 import { calculateRefund } from "@/lib/refund";
 import { validateCoupon } from "@/lib/coupons";
 
@@ -40,6 +40,9 @@ function seedBooking(id, batchId, student, email, phone, bookedOn, status, metho
 }
 
 const seed = {
+  // Demo role switcher state only (there is no real login/authentication).
+  role: "student",
+  teacherId: teachers[0].id,
   studentEmail: "",
   bookings: [
     // b1 (5 booked / 8 seats)
@@ -233,6 +236,12 @@ export function StoreProvider({ children }) {
   const setStudentEmail = (studentEmail) =>
     setState((s) => ({ ...s, studentEmail }));
 
+  const setRole = (role) =>
+    setState((s) => ({ ...s, role }));
+
+  const setTeacherId = (teacherId) =>
+    setState((s) => ({ ...s, teacherId }));
+
   const markPaid = (id) =>
     setState((s) => ({
       ...s,
@@ -300,6 +309,8 @@ export function StoreProvider({ children }) {
         addBooking,
         joinWaitlist,
         setStudentEmail,
+        setRole,
+        setTeacherId,
         markPaid,
         cancelBooking,
         setAttendance,

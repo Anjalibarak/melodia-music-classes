@@ -7,21 +7,25 @@ import { batches, getTeacher, getInitials, formatINR, formatDate, batchSessions 
 import { calculateRefund } from "@/lib/refund";
 
 export default function BookingsPage() {
-  const { bookings, waitlist, attendance, cancelBooking, studentEmail, setStudentEmail } = useStore();
+  const { bookings, waitlist, attendance, cancelBooking, studentEmail, setStudentEmail, role } = useStore();
+  const isAdmin = role === "admin";
   const cleanEmail = studentEmail.trim().toLowerCase();
-  const mine = cleanEmail
+
+  // Admin sees all bookings (or filtered if an email is typed); students/teachers filter by email.
+  const mine = isAdmin
+    ? cleanEmail
+      ? bookings.filter((b) => b.email.trim().toLowerCase().includes(cleanEmail))
+      : bookings
+    : cleanEmail
     ? bookings.filter((b) => b.email.trim().toLowerCase() === cleanEmail)
     : [];
 
-  const myWaitlist = cleanEmail
-    ? waitlist
-        .filter((w) => w.email.trim().toLowerCase() === cleanEmail)
-        .map((w) => {
-          const sameBatch = waitlist.filter((x) => x.batchId === w.batchId);
-          const position = sameBatch.findIndex((x) => x.id === w.id) + 1;
-          return { ...w, position };
-        })
-    : [];
+  const myWaitlist = (isAdmin && !cleanEmail ? waitlist : cleanEmail ? waitlist.filter((w) => w.email.trim().toLowerCase() === cleanEmail) : [])
+    .map((w) => {
+      const sameBatch = waitlist.filter((x) => x.batchId === w.batchId);
+      const position = sameBatch.findIndex((x) => x.id === w.id) + 1;
+      return { ...w, position };
+    });
 
   const handleCancel = (bk, batch) => {
     const { refundAmount, pct } = calculateRefund(bk, batch);
@@ -36,14 +40,18 @@ export default function BookingsPage() {
     <>
       <section className="page-head">
         <div className="container">
-          <h1>My bookings</h1>
-          <p>All the batches you have booked, with schedule, attendance and payment status.</p>
+          <h1>{isAdmin ? "All bookings" : "My bookings"}</h1>
+          <p>
+            {isAdmin
+              ? "Admin view: showing all student bookings and waitlist entries."
+              : "All the batches you have booked, with schedule, attendance and payment status."}
+          </p>
         </div>
       </section>
       <section className="container section-sm">
         <div className="toolbar panel">
           <label className="filter grow">
-            <span>Enter the email you booked with</span>
+            <span>{isAdmin ? "Filter by student email (optional)" : "Enter the email you booked with"}</span>
             <input
               type="email"
               className="search"
@@ -59,7 +67,7 @@ export default function BookingsPage() {
           )}
         </div>
 
-        {!cleanEmail ? (
+        {!isAdmin && !cleanEmail ? (
           <div className="empty panel">
             Enter the email you used while booking to view your batches.
           </div>

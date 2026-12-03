@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useStore } from "@/components/StoreProvider";
 import { batches, getTeacher, batchSessions } from "@/lib/data";
 
@@ -13,9 +14,28 @@ function todayISO() {
 }
 
 export default function AttendancePage() {
-  const { bookings, attendance, setAttendance } = useStore();
+  const router = useRouter();
+  const { bookings, attendance, setAttendance, role, teacherId, ready } = useStore();
+  const allowed = role === "teacher" || role === "admin";
+
+  const visibleBatches = useMemo(
+    () => (role === "teacher" ? batches.filter((b) => b.teacherId === teacherId) : batches),
+    [role, teacherId]
+  );
+
   const [batchId, setBatchId] = useState("b1");
-  const batch = batches.find((b) => b.id === batchId);
+
+  useEffect(() => {
+    if (ready && !allowed) router.replace("/not-allowed");
+  }, [ready, allowed, router]);
+
+  useEffect(() => {
+    if (visibleBatches.length > 0 && !visibleBatches.some((b) => b.id === batchId)) {
+      setBatchId(visibleBatches[0].id);
+    }
+  }, [visibleBatches, batchId]);
+
+  const batch = visibleBatches.find((b) => b.id === batchId) || visibleBatches[0] || batches[0];
   const t = getTeacher(batch.teacherId);
   const sessions = useMemo(() => batchSessions(batch), [batch]);
   const today = todayISO();
@@ -24,10 +44,18 @@ export default function AttendancePage() {
   const roster = useMemo(
     () =>
       bookings
-        .filter((b) => b.batchId === batchId && b.status !== "Cancelled" && b.status !== "Refunded")
+        .filter((b) => b.batchId === batch.id && b.status !== "Cancelled" && b.status !== "Refunded")
         .map((b) => ({ id: b.id, name: b.student })),
-    [bookings, batchId]
+    [bookings, batch]
   );
+
+  if (!allowed) {
+    return (
+      <section className="container section-sm">
+        <div className="empty panel">Not allowed for this role.</div>
+      </section>
+    );
+  }
 
   const stats = (id) => {
     const marks = Object.values(attendance[id] || {});
@@ -44,15 +72,18 @@ export default function AttendancePage() {
       <section className="page-head">
         <div className="container">
           <h1>Attendance register</h1>
-          <p>Click a cell to cycle: blank → P (present) → A (absent) → blank. Future dates are locked.</p>
+          <p>
+            Click a cell to cycle: blank → P (present) → A (absent) → blank. Future dates are locked.
+            {role === "teacher" ? ` Showing batches for ${getTeacher(teacherId)?.name}.` : ""}
+          </p>
         </div>
       </section>
       <section className="container section-sm">
         <div className="toolbar panel">
           <label className="filter grow">
             <span>Batch</span>
-            <select value={batchId} onChange={(e) => setBatchId(e.target.value)}>
-              {batches.map((b) => (
+            <select value={batch.id} onChange={(e) => setBatchId(e.target.value)}>
+              {visibleBatches.map((b) => (
                 <option key={b.id} value={b.id}>{b.title} — {getTeacher(b.teacherId).name}</option>
               ))}
             </select>
