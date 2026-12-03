@@ -97,6 +97,8 @@ const seed = {
     seedBooking("BK-1041", "b9", "Lavanya Pillai", "lavanya@example.com", "9810000041", "2026-11-27", "Paid", "UPI"),
   ],
   waitlist: [],
+  reviews: [],
+  favorites: [],
   // attendance[bookingId][date] = "present" | "absent"
   attendance: {
     "BK-1001": { "2026-11-16": "present", "2026-11-18": "present", "2026-11-23": "absent", "2026-11-25": "present" },
@@ -242,6 +244,41 @@ export function StoreProvider({ children }) {
   const setTeacherId = (teacherId) =>
     setState((s) => ({ ...s, teacherId }));
 
+  const toggleFavorite = (id) =>
+    setState((s) => {
+      const exists = s.favorites.includes(id);
+      return {
+        ...s,
+        favorites: exists ? s.favorites.filter((x) => x !== id) : [...s.favorites, id],
+      };
+    });
+
+  // Allow adding a review only if the email has an active booking with that teacher.
+  const addReview = ({ teacherId: targetTeacherId, name, email, stars, text }) => {
+    const cleanEmail = email.trim().toLowerCase();
+    const hasBooking = state.bookings.some((b) => {
+      if (b.status === "Cancelled" || b.status === "Refunded") return false;
+      if (b.email.trim().toLowerCase() !== cleanEmail) return false;
+      const batch = batches.find((item) => item.id === b.batchId);
+      return batch?.teacherId === targetTeacherId;
+    });
+    if (!hasBooking) {
+      return { error: "Only students with an active booking for this teacher can post a review." };
+    }
+
+    const review = {
+      id: "REV-" + (state.reviews.length + 1),
+      teacherId: targetTeacherId,
+      name: name.trim(),
+      email: email.trim(),
+      stars: Number(stars),
+      text: text.trim(),
+      createdOn: new Date().toISOString().slice(0, 10),
+    };
+    setState((s) => ({ ...s, reviews: [review, ...s.reviews] }));
+    return review;
+  };
+
   const markPaid = (id) =>
     setState((s) => ({
       ...s,
@@ -311,6 +348,8 @@ export function StoreProvider({ children }) {
         setStudentEmail,
         setRole,
         setTeacherId,
+        toggleFavorite,
+        addReview,
         markPaid,
         cancelBooking,
         setAttendance,

@@ -146,8 +146,12 @@ button, input, select, textarea { font: inherit; }
 .teacher-row:last-child { border-bottom: 0; }
 .teacher-name-link { font-weight: 700; font-size: 1.02rem; }
 .teacher-name-link:hover { color: var(--accent); text-decoration: underline; }
-.teacher-row-meta { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.teacher-row-meta { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .rating-text { font-weight: 600; font-size: 0.88rem; color: var(--ink); }
+.compare-check { display: inline-flex; align-items: center; cursor: pointer; }
+.compare-bar { position: sticky; bottom: 16px; z-index: 20; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; flex-wrap: wrap; box-shadow: var(--shadow-lg); border-color: var(--accent); }
+.review-form { padding-top: 14px; border-top: 1px solid var(--line); }
+.review-form-row { display: flex; gap: 10px; flex-wrap: wrap; }
 
 .batch-card { display: flex; flex-direction: column; }
 .batch-title { margin: 10px 0 8px; font-size: 1.1rem; }
