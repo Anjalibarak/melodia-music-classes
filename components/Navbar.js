@@ -30,22 +30,24 @@ export default function Navbar() {
           <span className="brand-mark">♪</span>
           <span>Melodia</span>
         </Link>
-        <button className="nav-toggle" aria-label="Toggle menu" onClick={() => setOpen((o) => !o)}>
-          {open ? "✕" : "☰"}
-        </button>
-        <nav className={`nav-links ${open ? "open" : ""}`}>
-          {links.map((l) => (
-            <Link key={l.href} href={l.href} className={isActive(l.href) ? "active" : ""} onClick={() => setOpen(false)}>
-              {l.label}
-            </Link>
-          ))}
-          <RoleSwitcher onNavigate={() => setOpen(false)} />
-          {user && (
-            <Link href="/batches" className="btn btn-primary btn-sm" onClick={() => setOpen(false)}>
-              Book a class
-            </Link>
-          )}
-        </nav>
+        {user && (
+          <>
+            <button className="nav-toggle" aria-label="Toggle menu" onClick={() => setOpen((o) => !o)}>
+              {open ? "✕" : "☰"}
+            </button>
+            <nav className={`nav-links ${open ? "open" : ""}`}>
+              {links.map((l) => (
+                <Link key={l.href} href={l.href} className={isActive(l.href) ? "active" : ""} onClick={() => setOpen(false)}>
+                  {l.label}
+                </Link>
+              ))}
+              <RoleSwitcher onNavigate={() => setOpen(false)} />
+              <Link href="/batches" className="btn btn-primary btn-sm" onClick={() => setOpen(false)}>
+                Book a class
+              </Link>
+            </nav>
+          </>
+        )}
       </div>
     </header>
   );

@@ -157,10 +157,6 @@ function LoginInner() {
               <button className="btn btn-primary btn-block">
                 {mode === "login" ? "Sign in as Student" : "Register & Sign in"}
               </button>
-
-              <div className="login-hint small muted">
-                Demo student: <strong>priya@example.com</strong> / password: <strong>melodia123</strong>
-              </div>
             </form>
           )}
 

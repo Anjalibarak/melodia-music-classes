@@ -15,18 +15,7 @@ export default function RoleSwitcher({ onNavigate }) {
     router.push("/login");
   };
 
-  if (!user) {
-    return (
-      <div className="role-switcher">
-        <Link href="/login?portal=student" className="btn btn-outline btn-xs" onClick={onNavigate}>
-          Student login
-        </Link>
-        <Link href="/login?portal=teacher" className="btn btn-ghost btn-xs" onClick={onNavigate}>
-          Staff PIN
-        </Link>
-      </div>
-    );
-  }
+  if (!user) return null;
 
   const label =
     user.role === "admin"
