@@ -73,7 +73,13 @@ export default function WaitlistModal({ batch, onClose }) {
             </label>
             <label>
               Email
-              <input type="email" value={form.email} onChange={update("email")} placeholder="you@example.com" />
+              <input
+                type="email"
+                value={form.email}
+                readOnly={user?.role === "student"}
+                onChange={update("email")}
+                placeholder="you@example.com"
+              />
               {errors.email && <span className="text-danger small">{errors.email}</span>}
             </label>
             <label>

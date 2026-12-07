@@ -2,25 +2,15 @@
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { batches as defaultBatches, teachers as defaultTeachers, batchesClash } from "@/lib/data";
-import { defaultStudents, verifyPortalPin } from "@/lib/auth";
 import { calculateRefund } from "@/lib/refund";
 import { validateCoupon } from "@/lib/coupons";
 import { validateStudentInput } from "@/lib/validate";
 
 const StoreContext = createContext(null);
-// Keep UI preferences (logged-in portal user, student accounts, email filter, saved teachers) in localStorage.
-const PREFS_KEY = "melodia-prefs-v1";
+// Store only UI favourites in localStorage; auth session lives in a signed httpOnly cookie.
+const PREFS_KEY = "melodia-prefs-v2";
 // Used on deployed serverless hosts (e.g. Vercel) where the project folder is read-only.
 const DEPLOY_KEY = "melodia-deploy-v1";
-
-const defaultPrefs = {
-  user: null, // { role: "student" | "teacher" | "admin", name, email?, teacherId? }
-  studentAccounts: defaultStudents,
-  role: "student",
-  teacherId: defaultTeachers[0].id,
-  studentEmail: "",
-  favorites: [],
-};
 
 function nextId(list, prefix) {
   const maxNum = list.reduce((max, item) => {
@@ -31,7 +21,8 @@ function nextId(list, prefix) {
 }
 
 export function StoreProvider({ children }) {
-  const [prefs, setPrefs] = useState(defaultPrefs);
+  const [favorites, setFavorites] = useState([]);
+  const [user, setUser] = useState(null);
   const [teachers, setTeachers] = useState(defaultTeachers);
   const [batches, setBatches] = useState(defaultBatches);
   const [bookings, setBookings] = useState([]);
@@ -44,25 +35,45 @@ export function StoreProvider({ children }) {
 
   const loadAll = useCallback(async () => {
     try {
-      const [tRes, bRes, bkRes, attRes, wRes, mRes] = await Promise.all([
+      // Check verified session cookie on the server first.
+      const [meRes, tRes, bRes] = await Promise.all([
+        fetch("/api/auth/me", { cache: "no-store" }),
         fetch("/api/teachers", { cache: "no-store" }),
         fetch("/api/batches", { cache: "no-store" }),
+      ]);
+      const [meData, tData, bData] = await Promise.all([
+        meRes.json(),
+        tRes.json(),
+        bRes.json(),
+      ]);
+
+      const currentUser = meData.user || null;
+      setUser(currentUser);
+
+      if (tData.teachers) setTeachers(tData.teachers);
+      if (bData.batches) setBatches(bData.batches);
+
+      if (!currentUser) {
+        setBookings([]);
+        setAttendanceState({});
+        setWaitlist([]);
+        setMakeups([]);
+        setDbError("");
+        return;
+      }
+
+      const [bkRes, attRes, wRes, mRes] = await Promise.all([
         fetch("/api/bookings", { cache: "no-store" }),
         fetch("/api/attendance", { cache: "no-store" }),
         fetch("/api/waitlist", { cache: "no-store" }),
         fetch("/api/makeups", { cache: "no-store" }),
       ]);
-
-      const [tData, bData, bkData, attData, wData, mData] = await Promise.all([
-        tRes.json(),
-        bRes.json(),
+      const [bkData, attData, wData, mData] = await Promise.all([
         bkRes.json(),
         attRes.json(),
         wRes.json(),
         mRes.json(),
       ]);
-
-      if (!tRes.ok) throw new Error(tData.error || "Could not load data.");
 
       const isEphemeral = bkData.storage === "ephemeral";
       setEphemeral(isEphemeral);
@@ -84,12 +95,10 @@ export function StoreProvider({ children }) {
         } catch {}
       }
 
-      if (tData.teachers) setTeachers(tData.teachers);
-      if (bData.batches) setBatches(bData.batches);
-      if (bkData.bookings) setBookings(bkData.bookings);
-      if (attData.attendance) setAttendanceState(attData.attendance);
-      if (wData.waitlist) setWaitlist(wData.waitlist);
-      if (mData.makeups) setMakeups(mData.makeups);
+      if (bkRes.ok && bkData.bookings) setBookings(bkData.bookings);
+      if (attRes.ok && attData.attendance) setAttendanceState(attData.attendance);
+      if (wRes.ok && wData.waitlist) setWaitlist(wData.waitlist);
+      if (mRes.ok && mData.makeups) setMakeups(mData.makeups);
       setDbError("");
     } catch (err) {
       setDbError(err.message || "Could not connect to backend API.");
@@ -99,7 +108,10 @@ export function StoreProvider({ children }) {
   useEffect(() => {
     try {
       const saved = localStorage.getItem(PREFS_KEY);
-      if (saved) setPrefs({ ...defaultPrefs, ...JSON.parse(saved) });
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed.favorites)) setFavorites(parsed.favorites);
+      }
     } catch {}
     loadAll().finally(() => setReady(true));
   }, [loadAll]);
@@ -107,24 +119,23 @@ export function StoreProvider({ children }) {
   useEffect(() => {
     if (!ready) return;
     try {
-      localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+      localStorage.setItem(PREFS_KEY, JSON.stringify({ favorites }));
     } catch {}
-  }, [prefs, ready]);
+  }, [favorites, ready]);
 
   // Persist domain state in localStorage when running on a read-only serverless host.
   useEffect(() => {
-    if (!ready || !ephemeral) return;
+    if (!ready || !ephemeral || !user) return;
     try {
       localStorage.setItem(
         DEPLOY_KEY,
         JSON.stringify({ teachers, batches, bookings, attendance, waitlist, makeups })
       );
     } catch {}
-  }, [ready, ephemeral, teachers, batches, bookings, attendance, waitlist, makeups]);
+  }, [ready, ephemeral, user, teachers, batches, bookings, attendance, waitlist, makeups]);
 
-  // Always derive live seats taken from loaded bookings so counts stay accurate everywhere.
   const seatsTaken = (batchId) => {
-    if (bookings.length > 0) {
+    if (ephemeral && bookings.length > 0) {
       return bookings.filter(
         (b) => b.batchId === batchId && b.status !== "Cancelled" && b.status !== "Refunded"
       ).length;
@@ -141,9 +152,43 @@ export function StoreProvider({ children }) {
     } catch {}
   };
 
+  const login = async (payload) => {
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json();
+      if (!res.ok) return { error: json.error || "Login failed." };
+      await loadAll();
+      return { user: json.user };
+    } catch {
+      return { error: "Network error during login." };
+    }
+  };
+
+  const logout = async () => {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } catch {}
+    setUser(null);
+    setBookings([]);
+    setAttendanceState({});
+    setWaitlist([]);
+    setMakeups([]);
+  };
+
   const addBooking = async (data) => {
     if (ephemeral) {
-      const { valid, errors, clean } = validateStudentInput(data);
+      if (!user || user.role !== "student") {
+        return { error: "Only logged-in students can book classes." };
+      }
+      const { valid, errors, clean } = validateStudentInput({
+        student: data.student || user.name,
+        email: user.email,
+        phone: data.phone,
+      });
       if (!valid) return { error: Object.values(errors)[0] || "Invalid student details." };
 
       const targetBatch = batches.find((b) => b.id === data.batchId);
@@ -157,7 +202,7 @@ export function StoreProvider({ children }) {
       const activeMine = myBookings.filter((b) => b.status !== "Cancelled" && b.status !== "Refunded");
 
       if (activeMine.some((b) => b.batchId === data.batchId)) {
-        return { error: "This email already has an active booking for this batch." };
+        return { error: "You already have an active booking for this batch." };
       }
       if (data.status === "Trial") {
         if (targetBatch.level !== "Beginner") {
@@ -216,7 +261,6 @@ export function StoreProvider({ children }) {
       };
 
       setBookings((prev) => [booking, ...prev]);
-      setPrefs((p) => ({ ...p, studentEmail: clean.email }));
       return booking;
     }
 
@@ -230,7 +274,6 @@ export function StoreProvider({ children }) {
       if (!res.ok) return { error: json.error || "Booking failed." };
 
       setBookings((prev) => [json.booking, ...prev]);
-      setPrefs((p) => ({ ...p, studentEmail: data.email.trim() }));
       await refreshBatches();
       return json.booking;
     } catch {
@@ -240,7 +283,14 @@ export function StoreProvider({ children }) {
 
   const joinWaitlist = async (data) => {
     if (ephemeral) {
-      const { valid, errors, clean } = validateStudentInput(data);
+      if (!user || user.role !== "student") {
+        return { error: "Only logged-in students can join the waitlist." };
+      }
+      const { valid, errors, clean } = validateStudentInput({
+        student: data.student || user.name,
+        email: user.email,
+        phone: data.phone,
+      });
       if (!valid) return { error: Object.values(errors)[0] || "Invalid student details." };
 
       const emailLower = clean.email.toLowerCase();
@@ -258,6 +308,7 @@ export function StoreProvider({ children }) {
       );
       if (alreadyWaiting) return { error: "This email is already on the waitlist for this batch." };
 
+      const position = waitlist.filter((w) => w.batchId === data.batchId).length + 1;
       const entry = {
         id: nextId(waitlist, "WL-"),
         batchId: data.batchId,
@@ -265,10 +316,9 @@ export function StoreProvider({ children }) {
         email: clean.email,
         phone: clean.phone,
         joinedOn: new Date().toISOString().slice(0, 10),
+        position,
       };
-      const position = waitlist.filter((w) => w.batchId === data.batchId).length + 1;
       setWaitlist((prev) => [...prev, entry]);
-      setPrefs((p) => ({ ...p, studentEmail: clean.email }));
       return { entry, position };
     }
 
@@ -282,7 +332,6 @@ export function StoreProvider({ children }) {
       if (!res.ok) return { error: json.error || "Could not join waitlist." };
 
       setWaitlist((prev) => [...prev, json.entry]);
-      setPrefs((p) => ({ ...p, studentEmail: data.email.trim() }));
       return json;
     } catch {
       return { error: "Network error while joining waitlist." };
@@ -414,9 +463,12 @@ export function StoreProvider({ children }) {
     });
   };
 
-  const addReview = async ({ teacherId: targetTeacherId, name, email, stars, text }) => {
+  const addReview = async ({ teacherId: targetTeacherId, stars, text }) => {
     if (ephemeral) {
-      const cleanEmail = String(email || "").trim().toLowerCase();
+      if (!user || user.role !== "student") {
+        return { error: "Only logged-in students can post reviews." };
+      }
+      const cleanEmail = user.email.toLowerCase();
       const hasBooking = bookings.some((b) => {
         if (b.status === "Cancelled" || b.status === "Refunded") return false;
         if (b.email.trim().toLowerCase() !== cleanEmail) return false;
@@ -429,8 +481,8 @@ export function StoreProvider({ children }) {
       const review = {
         id: Date.now(),
         teacherId: targetTeacherId,
-        name: name.trim(),
-        email: email.trim(),
+        name: user.name,
+        email: user.email,
         stars: Number(stars),
         text: text.trim(),
         createdOn: new Date().toISOString().slice(0, 10),
@@ -447,7 +499,7 @@ export function StoreProvider({ children }) {
       const res = await fetch("/api/reviews", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ teacherId: targetTeacherId, name, email, stars, text }),
+        body: JSON.stringify({ teacherId: targetTeacherId, stars, text }),
       });
       const json = await res.json();
       if (!res.ok) return { error: json.error || "Could not post review." };
@@ -475,7 +527,7 @@ export function StoreProvider({ children }) {
         id: "MK-" + (makeups.length + 1),
         bookingId: data.bookingId,
         batchId: data.batchId,
-        student: data.student,
+        student: user?.name || data.student,
         sessionDate: data.sessionDate,
         reason: String(data.reason || "").trim() || "Missed regular session",
         status: "Pending",
@@ -503,9 +555,10 @@ export function StoreProvider({ children }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id, status }),
       });
-      if (!res.ok) return;
+      if (!res.ok) return { error: "Only admin can update make-up requests." };
     }
     setMakeups((prev) => prev.map((m) => (m.id === id ? { ...m, status } : m)));
+    return { ok: true };
   };
 
   const reset = async () => {
@@ -517,103 +570,21 @@ export function StoreProvider({ children }) {
     await loadAll();
   };
 
-  const setStudentEmail = (studentEmail) => setPrefs((p) => ({ ...p, studentEmail }));
-  const setRole = (role) => setPrefs((p) => ({ ...p, role }));
-  const setTeacherId = (teacherId) => setPrefs((p) => ({ ...p, teacherId }));
-
-  const loginStudent = ({ email, password }) => {
-    const cleanEmail = String(email || "").trim().toLowerCase();
-    const cleanPass = String(password || "");
-    if (!/^\S+@\S+\.\S+$/.test(cleanEmail) || !cleanPass) {
-      return { error: "Please enter your email and password." };
-    }
-    const accounts = prefs.studentAccounts || defaultStudents;
-    const found = accounts.find((a) => a.email.trim().toLowerCase() === cleanEmail);
-    if (!found || found.password !== cleanPass) {
-      return { error: "Invalid email or password. Try registering if you are a new student." };
-    }
-    const nextUser = { role: "student", name: found.name, email: found.email };
-    setPrefs((p) => ({
-      ...p,
-      user: nextUser,
-      role: "student",
-      studentEmail: found.email,
-    }));
-    return { user: nextUser };
-  };
-
-  const registerStudent = ({ name, email, password }) => {
-    const cleanName = String(name || "").trim();
-    const cleanEmail = String(email || "").trim();
-    const cleanPass = String(password || "");
-    if (!cleanName) return { error: "Please enter your full name." };
-    if (!/^\S+@\S+\.\S+$/.test(cleanEmail)) return { error: "Please enter a valid email address." };
-    if (cleanPass.length < 4) return { error: "Password must be at least 4 characters." };
-
-    const accounts = prefs.studentAccounts || defaultStudents;
-    if (accounts.some((a) => a.email.trim().toLowerCase() === cleanEmail.toLowerCase())) {
-      return { error: "An account with this email already exists. Please sign in instead." };
-    }
-    const newAccount = { name: cleanName, email: cleanEmail, password: cleanPass };
-    const nextUser = { role: "student", name: cleanName, email: cleanEmail };
-    setPrefs((p) => ({
-      ...p,
-      studentAccounts: [...accounts, newAccount],
-      user: nextUser,
-      role: "student",
-      studentEmail: cleanEmail,
-    }));
-    return { user: nextUser };
-  };
-
-  const loginPortal = ({ role: portalRole, pin, teacherId: chosenTeacherId }) => {
-    const check = verifyPortalPin(portalRole, pin);
-    if (!check.ok) return { error: check.error };
-
-    if (portalRole === "teacher") {
-      const t = teachers.find((item) => item.id === chosenTeacherId) || teachers[0];
-      const nextUser = { role: "teacher", teacherId: t.id, name: t.name };
-      setPrefs((p) => ({
-        ...p,
-        user: nextUser,
-        role: "teacher",
-        teacherId: t.id,
-      }));
-      return { user: nextUser };
-    }
-
-    const nextUser = { role: "admin", name: "Admin" };
-    setPrefs((p) => ({
-      ...p,
-      user: nextUser,
-      role: "admin",
-    }));
-    return { user: nextUser };
-  };
-
-  const logout = () =>
-    setPrefs((p) => ({
-      ...p,
-      user: null,
-      role: "student",
-    }));
-
   const toggleFavorite = (id) =>
-    setPrefs((p) => {
-      const exists = p.favorites.includes(id);
-      return {
-        ...p,
-        favorites: exists ? p.favorites.filter((x) => x !== id) : [...p.favorites, id],
-      };
-    });
+    setFavorites((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
 
-  // Expose all reviews flattened from teachers so existing components keep working seamlessly.
   const reviews = teachers.flatMap((t) => t.reviews || []);
 
   return (
     <StoreContext.Provider
       value={{
-        ...prefs,
+        user,
+        role: user?.role || "guest",
+        teacherId: user?.teacherId || "",
+        studentEmail: user?.email || "",
+        favorites,
         teachers,
         batches,
         bookings,
@@ -624,15 +595,10 @@ export function StoreProvider({ children }) {
         ready,
         dbError,
         seatsTaken,
+        login,
+        logout,
         addBooking,
         joinWaitlist,
-        setStudentEmail,
-        setRole,
-        setTeacherId,
-        loginStudent,
-        registerStudent,
-        loginPortal,
-        logout,
         toggleFavorite,
         addReview,
         markPaid,

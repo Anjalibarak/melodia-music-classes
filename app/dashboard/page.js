@@ -12,14 +12,14 @@ import { downloadCSV } from "@/lib/csv";
 
 export default function DashboardPage() {
   const router = useRouter();
-  const { teachers, batches, bookings, markPaid, reset, user, ready } = useStore();
+  const { teachers, batches, bookings, makeups, updateMakeupStatus, markPaid, reset, user, ready } = useStore();
   const [filter, setFilter] = useState("All");
   const [receipt, setReceipt] = useState(null);
   const allowed = user?.role === "admin";
 
   useEffect(() => {
     if (!ready || allowed) return;
-    router.replace(user ? "/not-allowed" : "/login?portal=admin");
+    router.replace(user ? "/not-allowed" : "/login");
   }, [ready, allowed, user, router]);
 
   const rows = useMemo(
@@ -216,6 +216,50 @@ export default function DashboardPage() {
             </table>
           </div>
         </div>
+        <div className="panel">
+          <div className="day-head">
+            <h2 className="h3 m0">Make-up class requests</h2>
+            <span className="muted small">{(makeups || []).length} request{(makeups || []).length === 1 ? "" : "s"}</span>
+          </div>
+          {(makeups || []).length === 0 ? (
+            <div className="empty">No make-up requests yet.</div>
+          ) : (
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr><th>Student</th><th>Batch</th><th>Missed date</th><th>Reason</th><th>Status</th><th></th></tr>
+                </thead>
+                <tbody>
+                  {makeups.map((m) => {
+                    const b = batches.find((item) => item.id === m.batchId);
+                    return (
+                      <tr key={m.id}>
+                        <td><strong>{m.student}</strong><div className="muted small">{m.bookingId}</div></td>
+                        <td>{b?.title}</td>
+                        <td className="nowrap">{formatDate(m.sessionDate)}</td>
+                        <td>{m.reason}</td>
+                        <td>
+                          <span className={`pill ${m.status === "Approved" ? "pill-ok" : m.status === "Rejected" ? "pill-muted" : "pill-warn"}`}>
+                            {m.status}
+                          </span>
+                        </td>
+                        <td className="nowrap">
+                          {m.status === "Pending" && (
+                            <div className="row-gap">
+                              <button className="btn btn-primary btn-xs" onClick={() => updateMakeupStatus(m.id, "Approved")}>Approve</button>
+                              <button className="btn btn-outline btn-xs" onClick={() => updateMakeupStatus(m.id, "Rejected")}>Reject</button>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
         <div>
           <button className="btn btn-ghost btn-sm" onClick={() => reset()}>Refresh data</button>
         </div>

@@ -1,70 +1,40 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { useStore } from "@/components/StoreProvider";
 
-function LoginInner() {
+export default function LoginPage() {
   const router = useRouter();
-  const params = useSearchParams();
-  const { teachers, user, loginStudent, registerStudent, loginPortal, logout } = useStore();
+  const { user, login, logout } = useStore();
 
-  const initialPortal = params.get("portal");
-  const [tab, setTab] = useState(
-    initialPortal === "teacher" || initialPortal === "admin" ? initialPortal : "student"
-  );
-  const [mode, setMode] = useState("login"); // "login" | "register" for student tab
-
-  const [studentForm, setStudentForm] = useState({ name: "", email: "", password: "" });
-  const [teacherId, setTeacherId] = useState(teachers[0]?.id || "aarav-mehta");
-  const [pin, setPin] = useState("");
+  const [mode, setMode] = useState("login"); // "login" | "register"
+  const [form, setForm] = useState({ name: "", email: "", password: "" });
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
-    const p = params.get("portal");
-    if (p === "student" || p === "teacher" || p === "admin") {
-      setTab(p);
-      setError("");
-    }
-  }, [params]);
-
-  const switchTab = (next) => {
-    setTab(next);
-    setPin("");
-    setError("");
-  };
-
-  const handleStudentSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
-    const res =
-      mode === "register"
-        ? registerStudent(studentForm)
-        : loginStudent({ email: studentForm.email, password: studentForm.password });
+    setSubmitting(true);
+    const res = await login({ ...form, mode });
+    setSubmitting(false);
+
     if (res?.error) {
       setError(res.error);
       return;
     }
-    router.push("/");
-  };
 
-  const handlePortalSubmit = (e) => {
-    e.preventDefault();
-    setError("");
-    const res = loginPortal({ role: tab, pin, teacherId });
-    if (res?.error) {
-      setError(res.error);
-      return;
-    }
-    router.push(tab === "admin" ? "/dashboard" : "/attendance");
+    const role = res.user?.role;
+    router.push(role === "admin" ? "/dashboard" : role === "teacher" ? "/attendance" : "/");
   };
 
   return (
     <>
       <section className="page-head">
         <div className="container">
-          <h1>Portal login</h1>
-          <p>Sign in as a student, or enter the security PIN to open the Teacher or Admin portal.</p>
+          <h1>Melodia login</h1>
+          <p>Sign in with your student, teacher, or admin account, or register as a new student.</p>
         </div>
       </section>
 
@@ -81,153 +51,64 @@ function LoginInner() {
             </div>
           )}
 
-          <div className="login-tabs">
+          <div className="row-between wrap">
+            <h2 className="h3 m0">{mode === "login" ? "Sign in" : "Student registration"}</h2>
             <button
               type="button"
-              className={`login-tab ${tab === "student" ? "on" : ""}`}
-              onClick={() => switchTab("student")}
+              className="link small btn-link"
+              onClick={() => {
+                setMode((m) => (m === "login" ? "register" : "login"));
+                setError("");
+              }}
             >
-              Student
-            </button>
-            <button
-              type="button"
-              className={`login-tab ${tab === "teacher" ? "on" : ""}`}
-              onClick={() => switchTab("teacher")}
-            >
-              Teacher PIN
-            </button>
-            <button
-              type="button"
-              className={`login-tab ${tab === "admin" ? "on" : ""}`}
-              onClick={() => switchTab("admin")}
-            >
-              Admin PIN
+              {mode === "login" ? "New student? Register" : "Already have an account? Sign in"}
             </button>
           </div>
 
-          {tab === "student" && (
-            <form onSubmit={handleStudentSubmit} className="form" noValidate>
-              <div className="row-between wrap">
-                <h2 className="h3 m0">{mode === "login" ? "Student login" : "Create student account"}</h2>
-                <button
-                  type="button"
-                  className="link small btn-link"
-                  onClick={() => {
-                    setMode((m) => (m === "login" ? "register" : "login"));
-                    setError("");
-                  }}
-                >
-                  {mode === "login" ? "New student? Register" : "Already registered? Login"}
-                </button>
-              </div>
-
-              {mode === "register" && (
-                <label>
-                  Full name
-                  <input
-                    value={studentForm.name}
-                    onChange={(e) => setStudentForm((f) => ({ ...f, name: e.target.value }))}
-                    placeholder="e.g. Priya Sharma"
-                  />
-                </label>
-              )}
-
+          <form onSubmit={handleSubmit} className="form" noValidate>
+            {mode === "register" && (
               <label>
-                Email
+                Full name
                 <input
-                  type="email"
-                  value={studentForm.email}
-                  onChange={(e) => setStudentForm((f) => ({ ...f, email: e.target.value }))}
-                  placeholder="you@example.com"
+                  value={form.name}
+                  onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                  placeholder="e.g. Priya Sharma"
                 />
               </label>
+            )}
 
-              <label>
-                Password
-                <input
-                  type="password"
-                  value={studentForm.password}
-                  onChange={(e) => setStudentForm((f) => ({ ...f, password: e.target.value }))}
-                  placeholder={mode === "register" ? "At least 4 characters" : "Enter password"}
-                />
-              </label>
+            <label>
+              Email
+              <input
+                type="email"
+                value={form.email}
+                onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+                placeholder="you@example.com"
+              />
+            </label>
 
-              {error && <p className="text-danger small m0">{error}</p>}
+            <label>
+              Password
+              <input
+                type="password"
+                value={form.password}
+                onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
+                placeholder={mode === "register" ? "At least 4 characters" : "Enter your password"}
+              />
+            </label>
 
-              <button className="btn btn-primary btn-block">
-                {mode === "login" ? "Sign in as Student" : "Register & Sign in"}
-              </button>
-            </form>
-          )}
+            {error && <p className="text-danger small m0">{error}</p>}
 
-          {tab === "teacher" && (
-            <form onSubmit={handlePortalSubmit} className="form" noValidate>
-              <h2 className="h3 m0">Teacher portal access</h2>
-              <p className="muted small m0">
-                Choose your teacher profile and enter the Teacher Security PIN to mark attendance and review make-up requests.
-              </p>
-
-              <label>
-                Teacher
-                <select value={teacherId} onChange={(e) => setTeacherId(e.target.value)}>
-                  {teachers.map((t) => (
-                    <option key={t.id} value={t.id}>{t.name} ({t.instrument})</option>
-                  ))}
-                </select>
-              </label>
-
-              <label>
-                Teacher security PIN
-                <input
-                  type="password"
-                  inputMode="numeric"
-                  maxLength={8}
-                  value={pin}
-                  onChange={(e) => setPin(e.target.value)}
-                  placeholder="Enter security PIN"
-                />
-              </label>
-
-              {error && <p className="text-danger small m0">{error}</p>}
-
-              <button className="btn btn-primary btn-block">Unlock Teacher Portal</button>
-            </form>
-          )}
-
-          {tab === "admin" && (
-            <form onSubmit={handlePortalSubmit} className="form" noValidate>
-              <h2 className="h3 m0">Admin portal access</h2>
-              <p className="muted small m0">
-                Enter the Admin Security PIN to open the Payments dashboard, all bookings, and attendance controls.
-              </p>
-
-              <label>
-                Admin security PIN
-                <input
-                  type="password"
-                  inputMode="numeric"
-                  maxLength={8}
-                  value={pin}
-                  onChange={(e) => setPin(e.target.value)}
-                  placeholder="Enter admin PIN"
-                />
-              </label>
-
-              {error && <p className="text-danger small m0">{error}</p>}
-
-              <button className="btn btn-primary btn-block">Unlock Admin Portal</button>
-            </form>
-          )}
+            <button className="btn btn-primary btn-block" disabled={submitting}>
+              {submitting
+                ? "Please wait…"
+                : mode === "login"
+                ? "Sign in"
+                : "Create student account"}
+            </button>
+          </form>
         </div>
       </section>
     </>
-  );
-}
-
-export default function LoginPage() {
-  return (
-    <Suspense>
-      <LoginInner />
-    </Suspense>
   );
 }

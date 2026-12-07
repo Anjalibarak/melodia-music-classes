@@ -1,10 +1,19 @@
 import { NextResponse } from "next/server";
+import { getRequestSession } from "@/lib/auth";
 import { updateDb } from "@/lib/db";
 import { calculateRefund } from "@/lib/refund";
 
 export const dynamic = "force-dynamic";
 
 export async function PATCH(req, { params }) {
+  const session = await getRequestSession(req);
+  if (!session) {
+    return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  }
+  if (session.role === "teacher") {
+    return NextResponse.json({ error: "Teachers cannot modify student bookings." }, { status: 403 });
+  }
+
   try {
     const { id } = await params;
     const { action } = await req.json();
@@ -14,6 +23,11 @@ export async function PATCH(req, { params }) {
       if (idx === -1) return { httpStatus: 404, error: "Booking not found." };
 
       const bk = db.bookings[idx];
+
+      // Students can only pay or cancel their own bookings.
+      if (session.role === "student" && bk.email.trim().toLowerCase() !== session.email.toLowerCase()) {
+        return { httpStatus: 403, error: "You can only update your own bookings." };
+      }
 
       if (action === "pay") {
         const method = bk.method === "Pay later" ? "UPI" : bk.method;

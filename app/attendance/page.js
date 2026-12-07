@@ -31,7 +31,7 @@ export default function AttendancePage() {
 
   useEffect(() => {
     if (!ready || allowed) return;
-    router.replace(user ? "/not-allowed" : "/login?portal=teacher");
+    router.replace(user ? "/not-allowed" : "/login");
   }, [ready, allowed, user, router]);
 
   useEffect(() => {
@@ -214,7 +214,7 @@ export default function AttendancePage() {
                           </span>
                         </td>
                         <td className="nowrap">
-                          {m.status === "Pending" && (
+                          {m.status === "Pending" && role === "admin" ? (
                             <div className="row-gap">
                               <button className="btn btn-primary btn-xs" onClick={() => updateMakeupStatus(m.id, "Approved")}>
                                 Approve
@@ -223,7 +223,9 @@ export default function AttendancePage() {
                                 Reject
                               </button>
                             </div>
-                          )}
+                          ) : m.status === "Pending" ? (
+                            <span className="muted small">Admin approval pending</span>
+                          ) : null}
                         </td>
                       </tr>
                     );

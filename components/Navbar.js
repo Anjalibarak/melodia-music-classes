@@ -1,23 +1,23 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
-import RoleSwitcher from "./RoleSwitcher";
 import { useStore } from "./StoreProvider";
 
 const allLinks = [
-  { href: "/", label: "Home", roles: ["guest", "student", "teacher", "admin"] },
-  { href: "/teachers", label: "Teachers", roles: ["guest", "student", "teacher", "admin"] },
-  { href: "/batches", label: "Batches", roles: ["guest", "student", "teacher", "admin"] },
-  { href: "/bookings", label: "My Bookings", roles: ["guest", "student", "teacher", "admin"] },
+  { href: "/", label: "Home", roles: ["student", "teacher", "admin"] },
+  { href: "/teachers", label: "Teachers", roles: ["student", "teacher", "admin"] },
+  { href: "/batches", label: "Batches", roles: ["student", "teacher", "admin"] },
+  { href: "/bookings", label: "My Bookings", roles: ["student"] },
   { href: "/attendance", label: "Attendance", roles: ["teacher", "admin"] },
   { href: "/dashboard", label: "Payments", roles: ["admin"] },
 ];
 
 export default function Navbar() {
   const pathname = usePathname();
-  const { user } = useStore();
+  const router = useRouter();
+  const { user, logout } = useStore();
   const [open, setOpen] = useState(false);
 
   // Hide the main navbar inside the (auth) route group (/login).
@@ -26,6 +26,21 @@ export default function Navbar() {
   const currentRole = user?.role || "guest";
   const isActive = (href) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
   const links = user ? allLinks.filter((l) => l.roles.includes(currentRole)) : [];
+
+  const handleLogout = async () => {
+    setOpen(false);
+    await logout();
+    router.push("/login");
+  };
+
+  const badgeLabel =
+    user?.role === "admin"
+      ? "Admin"
+      : user?.role === "teacher"
+      ? `Teacher: ${user.name.split(" ")[0]}`
+      : user
+      ? `Student: ${user.name.split(" ")[0]}`
+      : "";
 
   return (
     <header className="nav">
@@ -45,10 +60,17 @@ export default function Navbar() {
                   {l.label}
                 </Link>
               ))}
-              <RoleSwitcher onNavigate={() => setOpen(false)} />
-              <Link href="/batches" className="btn btn-primary btn-sm" onClick={() => setOpen(false)}>
-                Book a class
-              </Link>
+              <div className="role-switcher">
+                <span className="badge badge-soft">{badgeLabel}</span>
+                <button type="button" className="btn btn-ghost btn-xs" onClick={handleLogout}>
+                  Logout
+                </button>
+              </div>
+              {user.role === "student" && (
+                <Link href="/batches" className="btn btn-primary btn-sm" onClick={() => setOpen(false)}>
+                  Book a class
+                </Link>
+              )}
             </nav>
           </>
         )}

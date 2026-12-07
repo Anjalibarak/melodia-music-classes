@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getRequestSession } from "@/lib/auth";
 import { isEphemeralHost, readDb, updateDb } from "@/lib/db";
 import { batchesClash } from "@/lib/clash";
 import { validateCoupon } from "@/lib/coupons";
@@ -6,18 +7,48 @@ import { validateStudentInput } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(req) {
+  const session = await getRequestSession(req);
+  if (!session) {
+    return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  }
+
   const db = await readDb();
+  let visible = db.bookings;
+
+  if (session.role === "student") {
+    const email = session.email.toLowerCase();
+    visible = db.bookings.filter((b) => b.email.trim().toLowerCase() === email);
+  } else if (session.role === "teacher") {
+    const myBatchIds = new Set(
+      db.batches.filter((b) => b.teacherId === session.teacherId).map((b) => b.id)
+    );
+    visible = db.bookings.filter((b) => myBatchIds.has(b.batchId));
+  }
+
   return NextResponse.json({
-    bookings: db.bookings,
+    bookings: visible,
     storage: isEphemeralHost() ? "ephemeral" : "file",
   });
 }
 
 export async function POST(req) {
+  const session = await getRequestSession(req);
+  if (!session) {
+    return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  }
+  if (session.role !== "student") {
+    return NextResponse.json({ error: "Only student accounts can book classes." }, { status: 403 });
+  }
+
   try {
     const body = await req.json();
-    const { valid, errors, clean } = validateStudentInput(body);
+    // Always tie student bookings to the authenticated session email.
+    const { valid, errors, clean } = validateStudentInput({
+      student: body.student || session.name,
+      email: session.email,
+      phone: body.phone,
+    });
     if (!valid) {
       const msg = Object.values(errors)[0] || "Invalid student details.";
       return NextResponse.json({ error: msg, errors }, { status: 400 });
@@ -45,7 +76,7 @@ export async function POST(req) {
       const activeMine = myBookings.filter((b) => b.status !== "Cancelled" && b.status !== "Refunded");
 
       if (activeMine.some((b) => b.batchId === batchId)) {
-        return { status: 400, error: "This email already has an active booking for this batch." };
+        return { status: 400, error: "You already have an active booking for this batch." };
       }
 
       if (isTrial) {

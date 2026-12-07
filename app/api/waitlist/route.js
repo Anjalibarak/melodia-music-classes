@@ -1,18 +1,52 @@
 import { NextResponse } from "next/server";
+import { getRequestSession } from "@/lib/auth";
 import { readDb, updateDb } from "@/lib/db";
 import { validateStudentInput } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(req) {
+  const session = await getRequestSession(req);
+  if (!session) {
+    return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  }
+
   const db = await readDb();
-  return NextResponse.json({ waitlist: db.waitlist || [] });
+  const list = db.waitlist || [];
+  const withPosition = list.map((w) => {
+    const sameBatch = list.filter((x) => x.batchId === w.batchId);
+    const position = sameBatch.findIndex((x) => x.id === w.id) + 1;
+    return { ...w, position };
+  });
+
+  if (session.role === "admin") {
+    return NextResponse.json({ waitlist: withPosition });
+  }
+  if (session.role === "student") {
+    const email = session.email.toLowerCase();
+    return NextResponse.json({
+      waitlist: withPosition.filter((w) => w.email.trim().toLowerCase() === email),
+    });
+  }
+  return NextResponse.json({ waitlist: [] });
 }
 
 export async function POST(req) {
+  const session = await getRequestSession(req);
+  if (!session) {
+    return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  }
+  if (session.role !== "student") {
+    return NextResponse.json({ error: "Only students can join a batch waitlist." }, { status: 403 });
+  }
+
   try {
     const body = await req.json();
-    const { valid, errors, clean } = validateStudentInput(body);
+    const { valid, errors, clean } = validateStudentInput({
+      student: body.student || session.name,
+      email: session.email,
+      phone: body.phone,
+    });
     if (!valid) {
       const msg = Object.values(errors)[0] || "Invalid student details.";
       return NextResponse.json({ error: msg, errors }, { status: 400 });
@@ -58,7 +92,7 @@ export async function POST(req) {
       };
       db.waitlist.push(entry);
       const position = db.waitlist.filter((w) => w.batchId === batchId).length;
-      return { httpStatus: 201, entry, position };
+      return { httpStatus: 201, entry: { ...entry, position }, position };
     });
 
     if (outcome.error) {
