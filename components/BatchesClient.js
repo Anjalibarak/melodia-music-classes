@@ -19,6 +19,18 @@ const weekDays = [
   { short: "Sun", label: "Sunday" },
 ];
 
+function startMinutes(timeStr = "") {
+  const parts = timeStr.split(/–|-/).map((s) => s.trim());
+  const endPeriod = /PM/i.test(parts[1] || "") ? "PM" : "AM";
+  const part = parts[0] || "";
+  const period = /PM/i.test(part) ? "PM" : /AM/i.test(part) ? "AM" : endPeriod;
+  const [hRaw, mRaw] = part.replace(/AM|PM/gi, "").trim().split(":").map(Number);
+  let h = hRaw || 0;
+  if (period === "PM" && h !== 12) h += 12;
+  if (period === "AM" && h === 12) h = 0;
+  return h * 60 + (mRaw || 0);
+}
+
 // Client Component: filters server-loaded batches and renders Weekly Calendar or Table view.
 export default function BatchesClient({ initialBatches, initialTeachers }) {
   const { batches: storeBatches, teachers: storeTeachers, bookings, seatsTaken, user } = useStore();
@@ -89,9 +101,11 @@ export default function BatchesClient({ initialBatches, initialTeachers }) {
           <div className="cal-wrap">
             <div className="cal-grid">
               {weekDays.map((day) => {
-                const items = list.filter((b) =>
-                  b.days.split("·").map((d) => d.trim()).includes(day.short)
-                );
+                const items = list
+                  .filter((b) =>
+                    b.days.split("·").map((d) => d.trim()).includes(day.short)
+                  )
+                  .sort((a, b) => startMinutes(a.time) - startMinutes(b.time));
                 return (
                   <div key={day.short} className="cal-col panel">
                     <div className="cal-head">
@@ -110,22 +124,24 @@ export default function BatchesClient({ initialBatches, initialTeachers }) {
                           const isMine = bookedBatchIds.has(b.id);
                           return (
                             <div key={`${day.short}-${b.id}`} className={`cal-slot ${isMine ? "booked" : ""}`}>
-                              <div className="row-between">
-                                <span className="small muted">{b.time}</span>
-                                {isMine && <span className="pill pill-ok">Booked</span>}
-                              </div>
+                              <div className="cal-time">{b.time}</div>
                               <strong className="cal-title">{b.title}</strong>
-                              <div className="small muted">
+                              <div className="cal-sub muted">
                                 <Link href={`/teachers/${b.teacherId}`} className="link">{t?.name}</Link> · {b.mode}
                               </div>
-                              <div className="row-between" style={{ marginTop: 6 }}>
-                                <span className="small"><strong>{formatINR(b.fee)}</strong></span>
-                                {!isMine && (
-                                  <button className="btn btn-primary btn-xs" onClick={() => setBooking(b)}>
-                                    {full ? "Waitlist" : "Book"}
-                                  </button>
-                                )}
+                              <div className="cal-meta">
+                                <strong>{formatINR(b.fee)}</strong>
+                                <span className={full ? "text-danger" : "text-ok"}>
+                                  {full ? "Full" : `${left} left`}
+                                </span>
                               </div>
+                              {isMine ? (
+                                <span className="pill pill-ok cal-btn">Booked</span>
+                              ) : (
+                                <button className="btn btn-primary btn-xs btn-block cal-btn" onClick={() => setBooking(b)}>
+                                  {full ? "Join waitlist" : "Book"}
+                                </button>
+                              )}
                             </div>
                           );
                         })
