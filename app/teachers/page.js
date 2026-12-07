@@ -14,7 +14,7 @@ export default async function TeachersPage() {
       <section className="page-head">
         <div className="container">
           <h1>Music teachers</h1>
-          <p>Browse teachers, save favourites, or select up to 3 teachers to compare.</p>
+          <p>Browse teachers, filter by instrument, or save your favourites.</p>
         </div>
       </section>
       <Suspense fallback={<section className="container section-sm"><div className="panel card-body muted">Loading filters…</div></section>}>

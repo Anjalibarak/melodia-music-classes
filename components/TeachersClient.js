@@ -3,11 +3,10 @@
 import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import TeacherRow from "@/components/TeacherRow";
-import CompareBar from "@/components/CompareBar";
 import { useStore } from "@/components/StoreProvider";
 import { instruments, getTeacherStats } from "@/lib/data";
 
-// Client Component: handles search, instrument/Saved filters, sorting, and compare checkboxes.
+// Client Component: handles search, instrument/Saved filters, and sorting.
 export default function TeachersClient({ initialTeachers }) {
   const params = useSearchParams();
   const { teachers: storeTeachers, favorites } = useStore();
@@ -18,7 +17,6 @@ export default function TeachersClient({ initialTeachers }) {
   const [savedOnly, setSavedOnly] = useState(false);
   const [q, setQ] = useState("");
   const [sort, setSort] = useState("rating");
-  const [compareIds, setCompareIds] = useState([]);
 
   const ratingOf = (t) => getTeacherStats(t).rating;
 
@@ -36,12 +34,6 @@ export default function TeachersClient({ initialTeachers }) {
     };
     return [...filtered].sort(sorters[sort]);
   }, [teachers, instrument, savedOnly, favorites, q, sort]);
-
-  const toggleCompare = (id) => {
-    setCompareIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : prev.length < 3 ? [...prev, id] : prev
-    );
-  };
 
   return (
     <section className="container section-sm">
@@ -71,19 +63,12 @@ export default function TeachersClient({ initialTeachers }) {
       {list.length ? (
         <div className="panel teacher-list">
           {list.map((t) => (
-            <TeacherRow
-              key={t.id}
-              t={t}
-              selected={compareIds.includes(t.id)}
-              compareDisabled={compareIds.length >= 3}
-              onToggleCompare={toggleCompare}
-            />
+            <TeacherRow key={t.id} t={t} />
           ))}
         </div>
       ) : (
         <div className="empty panel">No teachers match your search.</div>
       )}
-      <CompareBar selectedIds={compareIds} onClear={() => setCompareIds([])} />
     </section>
   );
 }

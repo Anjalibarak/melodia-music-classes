@@ -5,23 +5,13 @@ import { formatINR, getInitials, getTeacherStats } from "@/lib/data";
 import { useStore } from "./StoreProvider";
 
 // Row layout for the Teachers directory and Home page teacher list.
-export default function TeacherRow({ t, selected = false, compareDisabled = false, onToggleCompare }) {
+export default function TeacherRow({ t }) {
   const { favorites, toggleFavorite } = useStore();
   const { rating, count } = getTeacherStats(t);
   const isSaved = (favorites || []).includes(t.id);
 
   return (
     <div className="teacher-row">
-      {onToggleCompare && (
-        <label className="compare-check" title="Select to compare (up to 3)">
-          <input
-            type="checkbox"
-            checked={selected}
-            disabled={compareDisabled && !selected}
-            onChange={() => onToggleCompare(t.id)}
-          />
-        </label>
-      )}
       <span className="avatar-circle" style={{ background: t.color || "var(--accent)" }}>
         {getInitials(t.name)}
       </span>
