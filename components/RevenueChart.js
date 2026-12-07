@@ -28,17 +28,29 @@ export default function RevenueChart({ rows }) {
     return <p className="muted small">No paid bookings yet.</p>;
   }
 
+  let trendText = "";
+  if (entries.length >= 2) {
+    const prev = entries[entries.length - 2];
+    const curr = entries[entries.length - 1];
+    const diff = curr.total - prev.total;
+    const pct = prev.total ? Math.round((diff / prev.total) * 100) : 0;
+    trendText = `${curr.label} vs ${prev.label}: ${diff >= 0 ? "+" : ""}${formatINR(diff)} (${diff >= 0 ? "+" : ""}${pct}%)`;
+  }
+
   return (
-    <div className="month-chart">
-      {entries.map((e) => (
-        <div key={e.month} className="month-col">
-          <div className="month-val">{formatINR(e.total)}</div>
-          <div className="month-track">
-            <div className="month-bar" style={{ height: `${Math.max(8, Math.round((e.total / max) * 100))}%` }} />
+    <div>
+      {trendText && <p className="muted small m0">{trendText}</p>}
+      <div className="month-chart">
+        {entries.map((e) => (
+          <div key={e.month} className="month-col">
+            <div className="month-val">{formatINR(e.total)}</div>
+            <div className="month-track">
+              <div className="month-bar" style={{ height: `${Math.max(8, Math.round((e.total / max) * 100))}%` }} />
+            </div>
+            <div className="month-label">{e.label}</div>
           </div>
-          <div className="month-label">{e.label}</div>
-        </div>
-      ))}
+        ))}
+      </div>
     </div>
   );
 }

@@ -88,6 +88,23 @@ export default function AttendancePage() {
   const visibleBatchIds = new Set(visibleBatches.map((b) => b.id));
   const batchMakeups = (makeups || []).filter((m) => visibleBatchIds.has(m.batchId));
 
+  // Per-batch attendance summary across all batches visible to the current teacher/admin.
+  const batchSummaries = visibleBatches.map((b) => {
+    const active = bookings.filter(
+      (bk) => bk.batchId === b.id && bk.status !== "Cancelled" && bk.status !== "Refunded"
+    );
+    const marks = active.flatMap((bk) => Object.values(attendance[bk.id] || {}));
+    const present = marks.filter((m) => m === "present").length;
+    const pct = marks.length ? Math.round((present / marks.length) * 100) : null;
+    const lowCount = active.filter((bk) => {
+      const m = Object.values(attendance[bk.id] || {});
+      if (m.length === 0) return false;
+      const p = m.filter((x) => x === "present").length;
+      return Math.round((p / m.length) * 100) < 75;
+    }).length;
+    return { batch: b, students: active.length, pct, lowCount };
+  });
+
   return (
     <>
       <section className="page-head">
@@ -178,6 +195,42 @@ export default function AttendancePage() {
           </table>
         </div>
         <p className="muted small m0">Students below 75% attendance are highlighted in red. Future dates are disabled.</p>
+
+        <div className="panel">
+          <div className="day-head">
+            <h2 className="h3 m0">Per-batch attendance summary</h2>
+            <span className="muted small">{batchSummaries.length} batch{batchSummaries.length === 1 ? "" : "es"}</span>
+          </div>
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr><th>Batch</th><th>Schedule</th><th>Students</th><th>Avg attendance</th><th>Below 75%</th><th></th></tr>
+              </thead>
+              <tbody>
+                {batchSummaries.map(({ batch: b, students, pct, lowCount }) => (
+                  <tr key={b.id}>
+                    <td><strong>{b.title}</strong></td>
+                    <td className="muted small">{b.days} · {b.time}</td>
+                    <td>{students}/{b.seats}</td>
+                    <td>
+                      {pct === null ? (
+                        <span className="pill pill-muted">No marks yet</span>
+                      ) : (
+                        <span className={`pill ${pct >= 75 ? "pill-ok" : "pill-danger"}`}>{pct}%</span>
+                      )}
+                    </td>
+                    <td>{lowCount > 0 ? <span className="text-danger">{lowCount}</span> : "0"}</td>
+                    <td className="nowrap">
+                      <button type="button" className="btn btn-outline btn-xs" onClick={() => setBatchId(b.id)}>
+                        Open register
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
 
         <div className="panel">
           <div className="day-head">

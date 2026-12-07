@@ -1,4 +1,4 @@
-export default function Donut({ paid, pending }) {
+export default function Donut({ paid, pending, label = "collected" }) {
   const total = paid + pending || 1;
   const pct = Math.round((paid / total) * 100);
   const r = 52;
@@ -21,7 +21,7 @@ export default function Donut({ paid, pending }) {
       </svg>
       <div className="donut-label">
         <strong>{pct}%</strong>
-        <span className="muted small">collected</span>
+        <span className="muted small">{label}</span>
       </div>
     </div>
   );

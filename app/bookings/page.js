@@ -141,9 +141,13 @@ export default function BookingsPage() {
                     <div className="booking-stats">
                       <div>
                         <span className="muted small">Attendance</span>
-                        <strong className={lowAtt ? "text-danger" : ""}>
-                          {pct === null ? "—" : pct + "%"}
-                        </strong>
+                        {pct === null ? (
+                          <span className="pill pill-muted">No classes yet</span>
+                        ) : (
+                          <span className={`pill ${pct >= 75 ? "pill-ok" : "pill-danger"}`}>
+                            {pct}%
+                          </span>
+                        )}
                       </div>
                       <div>
                         <span className="muted small">Amount</span>

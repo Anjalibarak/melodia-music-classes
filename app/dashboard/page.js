@@ -67,6 +67,28 @@ export default function DashboardPage() {
 
   const visible = filter === "All" ? rows : rows.filter((r) => r.status === filter);
 
+  // Analytics: overall batch fill rate and overdue/pending payments.
+  const batchFill = batches.map((b) => {
+    const taken = bookings.filter(
+      (bk) => bk.batchId === b.id && bk.status !== "Cancelled" && bk.status !== "Refunded"
+    ).length;
+    const pct = b.seats ? Math.round((taken / b.seats) * 100) : 0;
+    return { ...b, taken, pct };
+  });
+  const totalSeats = batchFill.reduce((sum, b) => sum + b.seats, 0);
+  const totalTaken = batchFill.reduce((sum, b) => sum + b.taken, 0);
+
+  const overdueRows = rows
+    .filter((r) => r.status === "Pending" || r.status === "Partial")
+    .map((r) => {
+      const daysPending = Math.max(
+        0,
+        Math.floor((Date.now() - new Date(r.bookedOn + "T00:00:00").getTime()) / (1000 * 60 * 60 * 24))
+      );
+      return { ...r, daysPending, due: dueOf(r) };
+    })
+    .sort((a, b) => b.daysPending - a.daysPending);
+
   const exportTransactions = () => {
     const headers = [
       "Booking ID",
@@ -124,17 +146,79 @@ export default function DashboardPage() {
 
         <div className="dash-grid">
           <div className="panel card-body">
-            <h2 className="h3">Monthly revenue</h2>
+            <h2 className="h3">Monthly revenue trend</h2>
             <RevenueChart rows={rows} />
           </div>
           <div className="panel card-body">
             <h2 className="h3">Paid vs due</h2>
-            <Donut paid={collected} pending={pending} />
+            <Donut paid={collected} pending={pending} label="collected" />
             <div className="legend">
               <span><i className="dot dot-accent" /> Paid ({formatINR(collected)})</span>
               <span><i className="dot dot-muted" /> Due ({formatINR(pending)})</span>
             </div>
           </div>
+        </div>
+
+        <div className="dash-grid">
+          <div className="panel card-body">
+            <h2 className="h3">Batch fill rate</h2>
+            <div className="bars">
+              {batchFill.map((b) => (
+                <div key={b.id} className="bar-row">
+                  <span className="bar-label" title={b.title}>{b.title}</span>
+                  <div className="bar-track"><div className="bar-fill" style={{ width: `${b.pct}%` }} /></div>
+                  <span className="bar-val">{b.taken}/{b.seats} ({b.pct}%)</span>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="panel card-body">
+            <h2 className="h3">Overall capacity</h2>
+            <Donut paid={totalTaken} pending={Math.max(0, totalSeats - totalTaken)} label="filled" />
+            <div className="legend">
+              <span><i className="dot dot-accent" /> Booked ({totalTaken})</span>
+              <span><i className="dot dot-muted" /> Open ({Math.max(0, totalSeats - totalTaken)})</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="panel">
+          <div className="day-head">
+            <h2 className="h3 m0">Overdue &amp; pending payments</h2>
+            <span className="muted small">{overdueRows.length} due ({formatINR(pending)})</span>
+          </div>
+          {overdueRows.length === 0 ? (
+            <div className="empty">All active bookings are paid in full.</div>
+          ) : (
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr><th>Student</th><th>Batch</th><th>Booked on</th><th>Age</th><th>Balance due</th><th>Status</th><th></th></tr>
+                </thead>
+                <tbody>
+                  {overdueRows.map((r) => (
+                    <tr key={r.id}>
+                      <td><strong>{r.student}</strong><div className="muted small">{r.email}</div></td>
+                      <td>{r.batch.title}</td>
+                      <td className="nowrap">{formatDate(r.bookedOn)}</td>
+                      <td className="nowrap">
+                        <span className={`pill ${r.daysPending >= 7 ? "pill-danger" : "pill-warn"}`}>
+                          {r.daysPending}d pending
+                        </span>
+                      </td>
+                      <td><strong>{formatINR(r.due)}</strong></td>
+                      <td><StatusPill status={r.status} /></td>
+                      <td className="nowrap">
+                        <button className="btn btn-primary btn-xs" onClick={() => markPaid(r.id)}>
+                          {r.status === "Partial" ? "Pay due" : "Mark paid"}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
 
         <div className="panel card-body">
