@@ -1,5 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap");
-
 :root {
   --accent: #0f766e;
   --accent-dark: #115e59;
@@ -21,7 +19,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
 body {
-  font-family: "Inter", system-ui, -apple-system, Segoe UI, sans-serif;
+  font-family: var(--font-inter), system-ui, -apple-system, Segoe UI, sans-serif;
   background: var(--bg);
   color: var(--ink);
   line-height: 1.55;
@@ -264,6 +262,9 @@ button, input, select, textarea { font: inherit; }
 .login-tab.on { background: #fff; color: var(--accent-dark); box-shadow: var(--shadow); }
 .btn-link { background: none; border: 0; padding: 0; cursor: pointer; }
 .login-hint { background: #f9fafb; border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px; }
+.auth-shell { min-height: calc(100vh - 140px); }
+.auth-brand { padding: 18px 20px 0; }
+.error-box { max-width: 520px; margin: 32px auto; display: flex; flex-direction: column; gap: 10px; }
 
 .summary-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; padding: 14px 18px; }
 .summary-strip div { display: flex; flex-direction: column; gap: 2px; }

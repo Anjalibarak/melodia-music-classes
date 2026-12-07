@@ -1,29 +1,17 @@
-"use client";
+import { readDb } from "@/lib/db";
+import BatchesClient from "@/components/BatchesClient";
 
-import { useMemo, useState } from "react";
-import BatchTable from "@/components/BatchTable";
-import BookingModal from "@/components/BookingModal";
-import { useStore } from "@/components/StoreProvider";
-import { instruments } from "@/lib/data";
+export const dynamic = "force-dynamic";
 
-const levels = ["All", "Beginner", "Intermediate", "Advanced"];
-const modes = ["All", "Online", "Studio"];
-
-export default function BatchesPage() {
-  const { batches, teachers } = useStore();
-  const [instrument, setInstrument] = useState("All");
-  const [level, setLevel] = useState("All");
-  const [mode, setMode] = useState("All");
-  const [booking, setBooking] = useState(null);
-
-  const list = useMemo(
-    () =>
-      batches.filter((b) => {
-        const t = teachers.find((item) => item.id === b.teacherId);
-        return (instrument === "All" || t?.instrument === instrument) && (level === "All" || b.level === level) && (mode === "All" || b.mode === mode);
-      }),
-    [batches, teachers, instrument, level, mode]
-  );
+// Server Component: reads batches with live booked counts from lib/db.js on the server.
+export default async function BatchesPage() {
+  const db = await readDb();
+  const batches = db.batches.map((b) => ({
+    ...b,
+    booked: db.bookings.filter(
+      (bk) => bk.batchId === b.id && bk.status !== "Cancelled" && bk.status !== "Refunded"
+    ).length,
+  }));
 
   return (
     <>
@@ -33,27 +21,7 @@ export default function BatchesPage() {
           <p>Batches grouped by weekday with live seat counts.</p>
         </div>
       </section>
-      <section className="container section-sm">
-        <div className="filters panel">
-          <Filter label="Instrument" options={instruments} value={instrument} onChange={setInstrument} />
-          <Filter label="Level" options={levels} value={level} onChange={setLevel} />
-          <Filter label="Mode" options={modes} value={mode} onChange={setMode} />
-        </div>
-        <p className="muted small m0">{list.length} batch{list.length === 1 ? "" : "es"} found</p>
-        <BatchTable batches={list} onBook={setBooking} />
-      </section>
-      {booking && <BookingModal batch={booking} onClose={() => setBooking(null)} />}
+      <BatchesClient initialBatches={batches} initialTeachers={db.teachers} />
     </>
-  );
-}
-
-function Filter({ label, options, value, onChange }) {
-  return (
-    <label className="filter">
-      <span>{label}</span>
-      <select value={value} onChange={(e) => onChange(e.target.value)}>
-        {options.map((o) => <option key={o}>{o}</option>)}
-      </select>
-    </label>
   );
 }

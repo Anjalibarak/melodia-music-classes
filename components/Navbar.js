@@ -19,6 +19,10 @@ export default function Navbar() {
   const pathname = usePathname();
   const { user } = useStore();
   const [open, setOpen] = useState(false);
+
+  // Hide the main navbar inside the (auth) route group (/login).
+  if (pathname.startsWith("/login")) return null;
+
   const currentRole = user?.role || "guest";
   const isActive = (href) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
   const links = user ? allLinks.filter((l) => l.roles.includes(currentRole)) : [];
