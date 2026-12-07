@@ -256,6 +256,7 @@ export function StoreProvider({ children }) {
         paidAmount,
         dueAmount,
         refundAmount: 0,
+        payments: paidAmount > 0 ? [{ amount: paidAmount, date: new Date().toISOString().slice(0, 10), method: data.method }] : [],
         method: isTrial ? "Free trial" : data.method,
         status: isTrial ? "Trial" : isPayLater ? "Pending" : isPartial ? "Partial" : "Paid",
       };
@@ -340,18 +341,24 @@ export function StoreProvider({ children }) {
 
   const markPaid = async (id) => {
     if (ephemeral) {
+      const today = new Date().toISOString().slice(0, 10);
       setBookings((prev) =>
-        prev.map((b) =>
-          b.id === id
-            ? {
-                ...b,
-                status: "Paid",
-                paidAmount: b.amount,
-                dueAmount: 0,
-                method: b.method === "Pay later" ? "UPI" : b.method,
-              }
-            : b
-        )
+        prev.map((b) => {
+          if (b.id !== id) return b;
+          const prevPaid = typeof b.paidAmount === "number" ? b.paidAmount : 0;
+          const remaining = typeof b.dueAmount === "number" ? b.dueAmount : Math.max(0, b.amount - prevPaid);
+          const method = b.method === "Pay later" ? "UPI" : b.method;
+          const history = Array.isArray(b.payments) ? [...b.payments] : [];
+          if (remaining > 0) history.push({ amount: remaining, date: today, method });
+          return {
+            ...b,
+            status: "Paid",
+            paidAmount: prevPaid + remaining,
+            dueAmount: 0,
+            method,
+            payments: history,
+          };
+        })
       );
       return { ok: true };
     }
@@ -367,7 +374,14 @@ export function StoreProvider({ children }) {
     setBookings((prev) =>
       prev.map((b) =>
         b.id === id
-          ? { ...b, status: "Paid", paidAmount: json.paidAmount, dueAmount: 0, method: json.method }
+          ? {
+              ...b,
+              status: "Paid",
+              paidAmount: json.paidAmount,
+              dueAmount: 0,
+              method: json.method,
+              payments: json.payments || b.payments,
+            }
           : b
       )
     );
@@ -479,7 +493,7 @@ export function StoreProvider({ children }) {
         return { error: "Only students with an active booking for this teacher can post a review." };
       }
       const review = {
-        id: Date.now(),
+        id: "REV-" + crypto.randomUUID().slice(0, 8),
         teacherId: targetTeacherId,
         name: user.name,
         email: user.email,
@@ -524,7 +538,7 @@ export function StoreProvider({ children }) {
       );
       if (exists) return { error: "A make-up request already exists for this session." };
       const makeup = {
-        id: "MK-" + (makeups.length + 1),
+        id: "MK-" + crypto.randomUUID().slice(0, 8),
         bookingId: data.bookingId,
         batchId: data.batchId,
         student: user?.name || data.student,

@@ -11,6 +11,7 @@ export default function ReceiptModal({ receipt, onClose }) {
   const total = receipt.amount ?? fee - discount + gst;
   const paid = receipt.paidAmount ?? (receipt.status === "Paid" ? total : 0);
   const due = receipt.dueAmount ?? Math.max(0, total - paid);
+  const payments = Array.isArray(receipt.payments) ? receipt.payments : [];
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -35,6 +36,17 @@ export default function ReceiptModal({ receipt, onClose }) {
           <li><span>Amount paid</span><strong>{formatINR(paid)}</strong></li>
           {due > 0 && <li><span>Balance due</span><strong className="text-warn">{formatINR(due)}</strong></li>}
         </ul>
+        {payments.length > 0 && (
+          <div className="bill" style={{ marginBottom: 14 }}>
+            <div className="small"><strong>Payment history</strong></div>
+            {payments.map((p, idx) => (
+              <div key={idx} className="row-between small muted">
+                <span>{formatDate(p.date)} · {p.method}</span>
+                <strong>{formatINR(p.amount)}</strong>
+              </div>
+            ))}
+          </div>
+        )}
         <button className="btn btn-primary btn-block" onClick={() => window.print()}>Print receipt</button>
       </div>
     </div>

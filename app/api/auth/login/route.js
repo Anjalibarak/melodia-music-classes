@@ -6,8 +6,14 @@ import { COOKIE_NAME, signSession } from "@/lib/auth";
 export const dynamic = "force-dynamic";
 
 export async function POST(req) {
+  let body;
   try {
-    const body = await req.json();
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON request body." }, { status: 400 });
+  }
+
+  try {
     const mode = body.mode === "register" ? "register" : "login";
     const email = String(body.email || "").trim().toLowerCase();
     const password = String(body.password || "");

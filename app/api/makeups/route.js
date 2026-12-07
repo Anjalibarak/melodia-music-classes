@@ -38,46 +38,53 @@ export async function POST(req) {
     return NextResponse.json({ error: "Only students can request make-up classes." }, { status: 403 });
   }
 
+  let body;
   try {
-    const { bookingId, batchId, sessionDate, reason } = await req.json();
-    if (!bookingId || !batchId || !sessionDate) {
-      return NextResponse.json({ error: "Missing make-up request fields." }, { status: 400 });
-    }
-
-    const outcome = await updateDb((db) => {
-      const booking = db.bookings.find((b) => b.id === bookingId);
-      if (!booking) return { httpStatus: 404, error: "Booking not found." };
-      if (booking.email.trim().toLowerCase() !== session.email.toLowerCase()) {
-        return { httpStatus: 403, error: "You can only request make-ups for your own bookings." };
-      }
-
-      const exists = db.makeups.some(
-        (m) => m.bookingId === bookingId && m.sessionDate === sessionDate
-      );
-      if (exists) {
-        return { httpStatus: 400, error: "A make-up request already exists for this session." };
-      }
-      const makeup = {
-        id: "MK-" + (db.makeups.length + 1),
-        bookingId,
-        batchId,
-        student: booking.student,
-        sessionDate,
-        reason: String(reason || "").trim() || "Missed regular session",
-        status: "Pending",
-        requestedOn: new Date().toISOString().slice(0, 10),
-      };
-      db.makeups.unshift(makeup);
-      return { httpStatus: 201, makeup };
-    });
-
-    if (outcome.error) {
-      return NextResponse.json({ error: outcome.error }, { status: outcome.httpStatus });
-    }
-    return NextResponse.json({ makeup: outcome.makeup }, { status: 201 });
-  } catch (err) {
-    return NextResponse.json({ error: "Failed to create make-up request.", detail: err.message }, { status: 500 });
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON request body." }, { status: 400 });
   }
+
+  const { bookingId, batchId, sessionDate, reason } = body;
+  if (!bookingId || !batchId || !/^\d{4}-\d{2}-\d{2}$/.test(String(sessionDate || ""))) {
+    return NextResponse.json({ error: "Valid bookingId, batchId, and YYYY-MM-DD sessionDate are required." }, { status: 400 });
+  }
+
+  const outcome = await updateDb((db) => {
+    const booking = db.bookings.find((b) => b.id === bookingId);
+    if (!booking) return { httpStatus: 404, error: "Booking not found." };
+    if (booking.email.trim().toLowerCase() !== session.email.toLowerCase()) {
+      return { httpStatus: 403, error: "You can only request make-ups for your own bookings." };
+    }
+    if (db.attendance?.[bookingId]?.[sessionDate] !== "absent") {
+      return { httpStatus: 400, error: "Make-up classes can only be requested for absent sessions." };
+    }
+
+    const exists = db.makeups.some(
+      (m) => m.bookingId === bookingId && m.sessionDate === sessionDate
+    );
+    if (exists) {
+      return { httpStatus: 409, error: "A make-up request already exists for this session." };
+    }
+
+    const makeup = {
+      id: "MK-" + crypto.randomUUID().slice(0, 8),
+      bookingId,
+      batchId,
+      student: booking.student,
+      sessionDate,
+      reason: String(reason || "").trim() || "Missed regular session",
+      status: "Pending",
+      requestedOn: new Date().toISOString().slice(0, 10),
+    };
+    db.makeups.unshift(makeup);
+    return { httpStatus: 201, makeup };
+  });
+
+  if (outcome.error) {
+    return NextResponse.json({ error: outcome.error }, { status: outcome.httpStatus });
+  }
+  return NextResponse.json({ makeup: outcome.makeup }, { status: 201 });
 }
 
 export async function PATCH(req) {
@@ -85,23 +92,31 @@ export async function PATCH(req) {
   if (!session) {
     return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   }
-  // Only admin approves or rejects make-up requests.
   if (session.role !== "admin") {
     return NextResponse.json({ error: "Only admin can approve or reject make-up requests." }, { status: 403 });
   }
 
+  let body;
   try {
-    const { id, status } = await req.json();
-    if (!id || (status !== "Approved" && status !== "Rejected")) {
-      return NextResponse.json({ error: "Invalid make-up request update." }, { status: 400 });
-    }
-
-    await updateDb((db) => {
-      db.makeups = db.makeups.map((m) => (m.id === id ? { ...m, status } : m));
-    });
-
-    return NextResponse.json({ ok: true, id, status });
-  } catch (err) {
-    return NextResponse.json({ error: "Failed to update make-up request.", detail: err.message }, { status: 500 });
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON request body." }, { status: 400 });
   }
+
+  const { id, status } = body;
+  if (!id || (status !== "Approved" && status !== "Rejected")) {
+    return NextResponse.json({ error: "Valid id and status ('Approved' or 'Rejected') are required." }, { status: 400 });
+  }
+
+  const outcome = await updateDb((db) => {
+    const idx = db.makeups.findIndex((m) => m.id === id);
+    if (idx === -1) return { httpStatus: 404, error: "Make-up request not found." };
+    db.makeups[idx] = { ...db.makeups[idx], status };
+    return { httpStatus: 200, makeup: db.makeups[idx] };
+  });
+
+  if (outcome.error) {
+    return NextResponse.json({ error: outcome.error }, { status: outcome.httpStatus });
+  }
+  return NextResponse.json({ ok: true, id, status });
 }

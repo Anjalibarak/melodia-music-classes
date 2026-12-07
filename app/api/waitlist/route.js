@@ -28,7 +28,7 @@ export async function GET(req) {
       waitlist: withPosition.filter((w) => w.email.trim().toLowerCase() === email),
     });
   }
-  return NextResponse.json({ waitlist: [] });
+  return NextResponse.json({ error: "Waitlist is available to students and admin only." }, { status: 403 });
 }
 
 export async function POST(req) {
@@ -40,66 +40,68 @@ export async function POST(req) {
     return NextResponse.json({ error: "Only students can join a batch waitlist." }, { status: 403 });
   }
 
+  let body;
   try {
-    const body = await req.json();
-    const { valid, errors, clean } = validateStudentInput({
-      student: body.student || session.name,
-      email: session.email,
-      phone: body.phone,
-    });
-    if (!valid) {
-      const msg = Object.values(errors)[0] || "Invalid student details.";
-      return NextResponse.json({ error: msg, errors }, { status: 400 });
-    }
-
-    const batchId = String(body.batchId || "").trim();
-    if (!batchId) {
-      return NextResponse.json({ error: "Batch ID is required." }, { status: 400 });
-    }
-
-    const outcome = await updateDb((db) => {
-      const emailLower = clean.email.toLowerCase();
-      const alreadyBooked = db.bookings.some(
-        (b) =>
-          b.batchId === batchId &&
-          b.email.trim().toLowerCase() === emailLower &&
-          b.status !== "Cancelled" &&
-          b.status !== "Refunded"
-      );
-      if (alreadyBooked) {
-        return { httpStatus: 400, error: "You already have an active booking for this batch." };
-      }
-
-      const alreadyWaiting = db.waitlist.some(
-        (w) => w.batchId === batchId && w.email.trim().toLowerCase() === emailLower
-      );
-      if (alreadyWaiting) {
-        return { httpStatus: 400, error: "This email is already on the waitlist for this batch." };
-      }
-
-      const maxNum = db.waitlist.reduce((max, w) => {
-        const n = parseInt(String(w.id).replace("WL-", ""), 10);
-        return Number.isNaN(n) ? max : Math.max(max, n);
-      }, 0);
-
-      const entry = {
-        id: "WL-" + (maxNum + 1),
-        batchId,
-        student: clean.student,
-        email: clean.email,
-        phone: clean.phone,
-        joinedOn: new Date().toISOString().slice(0, 10),
-      };
-      db.waitlist.push(entry);
-      const position = db.waitlist.filter((w) => w.batchId === batchId).length;
-      return { httpStatus: 201, entry: { ...entry, position }, position };
-    });
-
-    if (outcome.error) {
-      return NextResponse.json({ error: outcome.error }, { status: outcome.httpStatus });
-    }
-    return NextResponse.json({ entry: outcome.entry, position: outcome.position }, { status: 201 });
-  } catch (err) {
-    return NextResponse.json({ error: "Failed to join waitlist.", detail: err.message }, { status: 500 });
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON request body." }, { status: 400 });
   }
+
+  const { valid, errors, clean } = validateStudentInput({
+    student: body.student || session.name,
+    email: session.email,
+    phone: body.phone,
+  });
+  if (!valid) {
+    const msg = Object.values(errors)[0] || "Invalid student details.";
+    return NextResponse.json({ error: msg, errors }, { status: 400 });
+  }
+
+  const batchId = String(body.batchId || "").trim();
+  if (!batchId) {
+    return NextResponse.json({ error: "Batch ID is required." }, { status: 400 });
+  }
+
+  const outcome = await updateDb((db) => {
+    const batch = db.batches.find((b) => b.id === batchId);
+    if (!batch) {
+      return { httpStatus: 404, error: "Selected batch was not found." };
+    }
+
+    const emailLower = clean.email.toLowerCase();
+    const alreadyBooked = db.bookings.some(
+      (b) =>
+        b.batchId === batchId &&
+        b.email.trim().toLowerCase() === emailLower &&
+        b.status !== "Cancelled" &&
+        b.status !== "Refunded"
+    );
+    if (alreadyBooked) {
+      return { httpStatus: 409, error: "You already have an active booking for this batch." };
+    }
+
+    const alreadyWaiting = db.waitlist.some(
+      (w) => w.batchId === batchId && w.email.trim().toLowerCase() === emailLower
+    );
+    if (alreadyWaiting) {
+      return { httpStatus: 409, error: "This email is already on the waitlist for this batch." };
+    }
+
+    const entry = {
+      id: "WL-" + crypto.randomUUID().slice(0, 8),
+      batchId,
+      student: clean.student,
+      email: clean.email,
+      phone: clean.phone,
+      joinedOn: new Date().toISOString().slice(0, 10),
+    };
+    db.waitlist.push(entry);
+    const position = db.waitlist.filter((w) => w.batchId === batchId).length;
+    return { httpStatus: 201, entry: { ...entry, position }, position };
+  });
+
+  if (outcome.error) {
+    return NextResponse.json({ error: outcome.error }, { status: outcome.httpStatus });
+  }
+  return NextResponse.json({ entry: outcome.entry, position: outcome.position }, { status: 201 });
 }
