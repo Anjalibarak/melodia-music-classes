@@ -17,6 +17,7 @@ export default function BookingsPage() {
     waitlist,
     attendance,
     makeups,
+    progress,
     requestMakeup,
     markPaid,
     cancelBooking,
@@ -118,6 +119,7 @@ export default function BookingsPage() {
                 .map(([date]) => date);
               const sessions = batchSessions(batch);
               const inactive = bk.status === "Cancelled" || bk.status === "Refunded";
+              const bookingProgress = (progress || []).filter((p) => p.bookingId === bk.id);
 
               return (
                 <div key={bk.id} className={`panel booking-card-row ${inactive ? "dim" : ""}`}>
@@ -176,6 +178,25 @@ export default function BookingsPage() {
                   {lowAtt && (
                     <div className="warn-banner small">
                       Low attendance warning: {pct}% across {marks.length} marked sessions (minimum 75% recommended).
+                    </div>
+                  )}
+
+                  {bookingProgress.length > 0 && (
+                    <div className="progress-box">
+                      <div className="small"><strong>Teacher progress notes</strong></div>
+                      <div className="stack-xs" style={{ marginTop: 6 }}>
+                        {bookingProgress.map((p) => (
+                          <div key={p.id} className="progress-item">
+                            <div className="row-between wrap">
+                              <strong>{p.topic}</strong>
+                              <span className="pill pill-muted">Rating: {p.rating}/5</span>
+                            </div>
+                            <div className="muted small">
+                              {p.remarks} · {p.addedBy} ({formatDate(p.date)})
+                            </div>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   )}
 

@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import BatchTable from "@/components/BatchTable";
 import BookingModal from "@/components/BookingModal";
+import CreateBatchModal from "@/components/CreateBatchModal";
 import { useStore } from "@/components/StoreProvider";
 import { formatINR, instruments } from "@/lib/data";
 
@@ -42,6 +43,9 @@ export default function BatchesClient({ initialBatches, initialTeachers }) {
   const [mode, setMode] = useState("All");
   const [view, setView] = useState("calendar"); // "calendar" | "table"
   const [booking, setBooking] = useState(null);
+  const [creating, setCreating] = useState(false);
+
+  const canCreateBatch = user?.role === "teacher" || user?.role === "admin";
 
   const bookedBatchIds = useMemo(() => {
     if (user?.role !== "student") return new Set();
@@ -94,6 +98,15 @@ export default function BatchesClient({ initialBatches, initialTeachers }) {
             >
               Timetable list
             </button>
+            {canCreateBatch && (
+              <button
+                type="button"
+                className="btn btn-primary btn-xs"
+                onClick={() => setCreating(true)}
+              >
+                + Create batch
+              </button>
+            )}
           </div>
         </div>
 
@@ -157,6 +170,7 @@ export default function BatchesClient({ initialBatches, initialTeachers }) {
         )}
       </section>
       {booking && <BookingModal batch={booking} onClose={() => setBooking(null)} />}
+      {creating && <CreateBatchModal onClose={() => setCreating(false)} />}
     </>
   );
 }

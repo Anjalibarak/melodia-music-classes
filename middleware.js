@@ -17,7 +17,7 @@ export async function middleware(req) {
     return NextResponse.redirect(new URL("/login", req.url));
   }
 
-  // Role-based route guards enforced on the server.
+  // Role-based route guards enforced on the server. (/learn is open to all logged-in roles.)
   if (pathname.startsWith("/dashboard") && session.role !== "admin") {
     return NextResponse.redirect(new URL("/not-allowed", req.url));
   }

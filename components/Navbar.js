@@ -10,6 +10,7 @@ const allLinks = [
   { href: "/teachers", label: "Teachers", roles: ["student", "teacher", "admin"] },
   { href: "/batches", label: "Batches", roles: ["student", "teacher", "admin"] },
   { href: "/bookings", label: "My Bookings", roles: ["student"] },
+  { href: "/learn", label: "Learn", roles: ["student", "teacher", "admin"] },
   { href: "/attendance", label: "Attendance", roles: ["teacher", "admin"] },
   { href: "/dashboard", label: "Payments", roles: ["admin"] },
 ];

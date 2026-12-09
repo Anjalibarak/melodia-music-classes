@@ -16,7 +16,20 @@ function todayISO() {
 
 export default function AttendancePage() {
   const router = useRouter();
-  const { teachers, batches, bookings, attendance, setAttendance, makeups, updateMakeupStatus, user, teacherId, ready } = useStore();
+  const {
+    teachers,
+    batches,
+    bookings,
+    attendance,
+    setAttendance,
+    makeups,
+    updateMakeupStatus,
+    progress,
+    addProgress,
+    user,
+    teacherId,
+    ready,
+  } = useStore();
   const role = user?.role;
   const activeTeacherId = user?.teacherId || teacherId;
   const allowed = role === "teacher" || role === "admin";
@@ -28,6 +41,11 @@ export default function AttendancePage() {
   );
 
   const [batchId, setBatchId] = useState("b1");
+  const [progBookingId, setProgBookingId] = useState("");
+  const [progTopic, setProgTopic] = useState("");
+  const [progRating, setProgRating] = useState("5");
+  const [progRemarks, setProgRemarks] = useState("");
+  const [progMsg, setProgMsg] = useState("");
 
   useEffect(() => {
     if (!ready || allowed) return;
@@ -87,6 +105,32 @@ export default function AttendancePage() {
 
   const visibleBatchIds = new Set(visibleBatches.map((b) => b.id));
   const batchMakeups = (makeups || []).filter((m) => visibleBatchIds.has(m.batchId));
+  const batchProgress = (progress || []).filter((p) => p.batchId === batch.id);
+  const selectedProgBooking =
+    roster.some((r) => r.id === progBookingId) ? progBookingId : roster[0]?.id || "";
+
+  const submitProgress = async (e) => {
+    e.preventDefault();
+    setProgMsg("");
+    if (!selectedProgBooking) {
+      setProgMsg("No active student in this batch.");
+      return;
+    }
+    const res = await addProgress({
+      bookingId: selectedProgBooking,
+      topic: progTopic,
+      rating: Number(progRating),
+      remarks: progRemarks,
+    });
+    if (res?.error) {
+      setProgMsg(res.error);
+      return;
+    }
+    setProgTopic("");
+    setProgRating("5");
+    setProgRemarks("");
+    setProgMsg("Progress saved.");
+  };
 
   // Per-batch attendance summary across all batches visible to the current teacher/admin.
   const batchSummaries = visibleBatches.map((b) => {
@@ -230,6 +274,124 @@ export default function AttendancePage() {
               </tbody>
             </table>
           </div>
+        </div>
+
+        <div className="panel">
+          <div className="day-head">
+            <h2 className="h3 m0">Student progress — {batch.title}</h2>
+            <span className="muted small">{batchProgress.length} entr{batchProgress.length === 1 ? "y" : "ies"}</span>
+          </div>
+
+          {roster.length === 0 ? (
+            <div className="empty">No active students in this batch yet.</div>
+          ) : (
+            <div className="stack" style={{ marginTop: 12 }}>
+              <form onSubmit={submitProgress} className="progress-form">
+                <div className="form-cols-2">
+                  <label>
+                    Student
+                    <select
+                      value={selectedProgBooking}
+                      onChange={(e) => setProgBookingId(e.target.value)}
+                    >
+                      {roster.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.name} ({r.id})
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Rating (1–5)
+                    <select value={progRating} onChange={(e) => setProgRating(e.target.value)}>
+                      <option value="5">5 / 5 — Excellent</option>
+                      <option value="4">4 / 5 — Good</option>
+                      <option value="3">3 / 5 — Steady</option>
+                      <option value="2">2 / 5 — Needs practice</option>
+                      <option value="1">1 / 5 — Needs attention</option>
+                    </select>
+                  </label>
+                </div>
+                <div className="form-cols-2">
+                  <label>
+                    Topic covered
+                    <input
+                      value={progTopic}
+                      onChange={(e) => { setProgTopic(e.target.value); setProgMsg(""); }}
+                      placeholder="e.g. C major chord progression"
+                    />
+                  </label>
+                  <label>
+                    Remarks
+                    <input
+                      value={progRemarks}
+                      onChange={(e) => setProgRemarks(e.target.value)}
+                      placeholder="Short note on posture, rhythm, or homework"
+                    />
+                  </label>
+                </div>
+                <div className="row-between wrap">
+                  <span className={progMsg === "Progress saved." ? "text-ok small" : "text-danger small"}>
+                    {progMsg}
+                  </span>
+                  <button type="submit" className="btn btn-primary btn-xs">
+                    Add progress
+                  </button>
+                </div>
+              </form>
+
+              <div className="table-wrap">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Student</th>
+                      <th>Attendance</th>
+                      <th>Progress notes</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {roster.map((r) => {
+                      const s = stats(r.id);
+                      const items = batchProgress.filter((p) => p.bookingId === r.id);
+                      return (
+                        <tr key={r.id}>
+                          <td>
+                            <strong>{r.name}</strong>
+                            <div className="muted small">{r.id}</div>
+                          </td>
+                          <td>
+                            {s.pct === null ? (
+                              <span className="pill pill-muted">No marks yet</span>
+                            ) : (
+                              <span className={`pill ${s.pct >= 75 ? "pill-ok" : "pill-danger"}`}>
+                                {s.pct}% ({s.p}/{s.total})
+                              </span>
+                            )}
+                          </td>
+                          <td>
+                            {items.length === 0 ? (
+                              <span className="muted small">No progress notes yet</span>
+                            ) : (
+                              <div className="stack-xs">
+                                {items.map((p) => (
+                                  <div key={p.id} className="progress-item">
+                                    <strong>{p.topic}</strong> · Rating: {p.rating}/5
+                                    <div className="muted small">
+                                      {p.remarks} ({formatDate(p.date)})
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="panel">
