@@ -1,64 +1,243 @@
-# Melodia — Music Class Booking Platform
+# 🎵 Melodia – Music Class Booking Platform
 
-Book instrument learning sessions with teacher profiles, weekly batch calendar, attendance tracking, and an admin payment dashboard. Built with **JavaScript, React 19, Next.js 15 (App Router), plain CSS, `jose`, and `bcryptjs`**, using a local JSON store (`db/data.json`) with no external database required.
+### Music class booking, attendance and fee management in one place.
 
-## Setup & Run
+Melodia is a web-based music class management platform where students can book instrument batches, teachers can manage attendance, and administrators can track payments and overall performance.
 
-1. Open this folder in VS Code (`melodia-music-classes`).
-2. Install dependencies:
+## 🌐 Live Demo
 
-   ```bash
-   npm install
-   ```
+**Website:** https://melodia-music-classes.vercel.app/login
 
-3. *(Optional)* Set `AUTH_SECRET` in `.env.local` for signing session cookies in production (falls back to a demo secret locally).
-4. Start the development server:
+Sign in using the demo accounts below and explore all three role-based portals.
 
-   ```bash
-   npm run dev
-   ```
+| Role | What You Can Explore |
+|---|---|
+| 🎓 Student | Book batches, apply coupons, join waitlists and request refunds. |
+| 🎼 Teacher | Manage attendance, add progress notes and share lecture materials. |
+| 🛠️ Admin | View revenue charts, manage payments, approve make-up classes and export reports. |
 
-5. Open http://localhost:3000 (unauthenticated visitors are redirected to `/login`).
+> **Note:** The live demo uses browser storage for individual user changes. Changes are not shared between visitors because Vercel uses a read-only filesystem.
 
-## Demo Credentials
+## 📌 Overview
 
-Passwords are hashed with `bcryptjs` and stored in `db/data.json` (auto-created on first run):
+Many small music academies manage bookings through phone calls, attendance through paper registers and fees through notebooks.
 
-| Role | Email | Password |
-|---|---|---|
-| **Student** | `priya@example.com` *(or `arjun@example.com`, `ishaan@example.com`)* | `student123` |
-| **Teacher** | `aarav@melodia.edu`, `sara@melodia.edu`, `rohan@melodia.edu`, `meera@melodia.edu`, `kabir@melodia.edu`, `ananya@melodia.edu` | `teacher123` |
-| **Admin** | `admin@melodia.edu` | `admin123` |
+**Melodia** brings these activities together in one platform with three separate portals:
 
-Students can also register a new account from the `/login` page.
+| Role | Main Responsibilities |
+|---|---|
+| 🎓 Student | Browse teachers, book batches, make payments, track attendance and request make-up classes. |
+| 🎼 Teacher | Create batches, mark attendance, track student progress and share learning materials. |
+| 🛠️ Admin | Manage teachers, batches, payments, revenue, make-up requests and reports. |
 
-## Architecture Diagram
+**Note:** Payments are simulated. No real money or banking information is collected.
 
-```mermaid
-flowchart TB
-    Browser["Browser (Cookies + React UI)"] --> MW["Edge Middleware (middleware.js + jose)"]
-    MW -->|Authenticated + Role Allowed| SC["Server Components (app/teachers, teachers/[id], batches)"]
-    MW -->|Unauthenticated| Login["Route Group (auth)/login"]
-    MW -->|Wrong Role| NotAllowed["/not-allowed"]
-    SC -->|Initial Props| CC["Client Components (Filters, BookingModal, Charts, StoreProvider)"]
-    CC -->|fetch + httpOnly Cookie| API["API Route Handlers (app/api/*)"]
-    API -->|Role / Ownership Checks| DB["JSON Store (lib/db.js -> db/data.json)"]
-    DB -->|Vercel Read-Only Host Fallback| TMP["/tmp + Client localStorage"]
+## ✨ Features
+
+### 🎓 Student Portal
+- Browse and search teachers by instrument, rating, price and experience.
+- View teacher profiles, specialties, languages and reviews.
+- Explore weekly batch calendars and timetables.
+- Book instrument batches through a three-step booking process.
+- View itemised bills with 18% GST.
+- Choose payment options: UPI, Card, Net Banking or Pay Later.
+- Use two-instalment payment plans.
+- Apply discount coupons (`FIRST10` and `SIBLING5`).
+- Book free trial classes for beginner batches.
+- Detect overlapping batch schedules.
+- Join waitlists for fully booked batches.
+- Cancel bookings according to the refund policy.
+- Track attendance, payment status and teacher progress notes.
+- Request make-up classes for missed sessions.
+- Review teachers after booking.
+
+### 🎼 Teacher Portal
+- Create and manage music batches.
+- Mark student attendance using an interactive attendance register.
+- View attendance summaries for each batch.
+- Identify students with attendance below 75%.
+- Add student progress notes, ratings and remarks.
+- Share lecture notes, video links and PDF materials.
+- Export attendance records to CSV.
+- Prevent overlapping batch schedules.
+
+### 🛠️ Admin Portal
+- View total revenue, pending payments and refunds.
+- Monitor monthly revenue through interactive charts.
+- Track paid and unpaid bookings.
+- View batch capacity and fill rates.
+- Analyse revenue by teacher.
+- Manage overdue and pending payments.
+- Update payment status.
+- View transaction history and export CSV reports.
+- Generate printable payment receipts.
+- Approve or reject make-up requests.
+- Create batches and add new teachers.
+
+## 🛠️ Tech Stack
+
+| Technology | Purpose |
+|---|---|
+| Next.js 15 | Frontend framework and application routing |
+| React 19 | User interface development |
+| JavaScript | Application programming |
+| CSS | Styling and responsive design |
+| jose | JWT-based authentication |
+| bcryptjs | Password hashing |
+| JSON File Storage | Local data storage |
+| Vercel | Deployment and hosting |
+
+## 🚀 Getting Started
+
+Follow these steps to run the project locally.
+
+### Prerequisites
+
+- Node.js 18.18 or newer
+- npm
+- Git
+
+### Installation
+
+**1. Clone the repository**
+
+```bash
+git clone https://github.com/Anjalibarak/melodia-music-classes.git
 ```
 
-## Next.js Concepts Used
+**2. Open the project folder**
 
-- **App Router & File-based Routing**: Folder structure under `app/` maps directly to URLs (`/teachers`, `/batches`, `/bookings`, `/attendance`, `/dashboard`).
-- **Server Components vs Client Components**: `app/teachers/page.js`, `app/teachers/[id]/page.js`, and `app/batches/page.js` run on the server reading `lib/db.js`, delegating only interactive filters/modals to small `"use client"` components (`TeachersClient`, `TeacherProfileClient`, `BatchesClient`).
-- **Dynamic Routes & `generateMetadata`**: `app/teachers/[id]/page.js` generates per-teacher `<title>` and `<meta>` tags and calls `notFound()` for unknown IDs.
-- **Route Groups**: `app/(auth)/login` uses its own `app/(auth)/layout.js` with no navbar while keeping the `/login` URL clean.
-- **Special Files (`loading.js`, `error.js`, `not-found.js`)**: Configured at `app/`, `app/teachers/`, and `app/teachers/[id]/`.
-- **Edge `middleware.js` + `jose` Cookies**: Verifies signed `httpOnly` JWT cookies before rendering protected routes (`/bookings` for students, `/attendance` for teachers/admin, `/dashboard` for admin).
-- **API Route Handlers (`app/api/*`)**: Server endpoints for auth (`/api/auth/login`, `/logout`, `/me`) and CRUD with `401`/`403`/`400`/`404`/`409` status codes.
-- **Built-in Optimisations**: `next/font/google` (`Inter`) in `app/layout.js` and `next/link` across navigation.
+```bash
+cd melodia-music-classes
+```
 
-## Known Limitations
+**3. Install dependencies**
 
-- **JSON file storage (`db/data.json`) is for college demo use only**: It works locally via `lib/db.js` and falls back to `/tmp` + browser `localStorage` on read-only serverless hosts like Vercel, so it is not a persistent multi-user production database.
-- **Simulated payments**: All payment methods (UPI, Card, Net banking, Pay later, 2-instalment split, and "Simulate payment failure") are simulated in the app with no real payment gateway.
-- **No email service**: Booking confirmations, waitlist promotions, and make-up updates appear in the UI rather than sending real emails.
+```bash
+npm install
+```
+
+**4. Create an environment file**
+
+Create a `.env.local` file in the project root and add:
+
+```env
+AUTH_SECRET=replace-with-a-long-random-secret
+```
+
+**5. Start the development server**
+
+```bash
+npm run dev
+```
+
+**6. Open the application**
+
+Visit:
+
+http://localhost:3000
+
+You will be redirected to the login page.
+
+### Available Commands
+
+| Command | Description |
+|---|---|
+| `npm run dev` | Start the development server |
+| `npm run build` | Build the application for production |
+| `npm start` | Start the production server |
+
+## 📏 Business Rules
+
+| Rule | Description |
+|---|---|
+| GST | 18% GST is added to the discounted fee. |
+| FIRST10 | 10% discount, once per email. |
+| SIBLING5 | 5% discount. |
+| Instalments | 50% at booking and 50% later. |
+| Free Trial | Available for beginner batches. |
+| Refund Policy | 7 or more days before start: 100%; 1–6 days: 50%; on or after start: no refund. |
+| Schedule Clash | Students and teachers cannot have overlapping batches on the same weekday. |
+| Waitlist | The first waitlisted student is promoted when a seat becomes available. |
+| Attendance | Attendance below 75% is highlighted with a warning. |
+
+## 📂 Project Structure
+
+```text
+melodia-music-classes/
+│
+├── app/
+│   ├── (auth)/login/       # Login and student registration
+│   ├── api/                # API routes
+│   ├── attendance/         # Attendance management
+│   ├── batches/            # Batch calendar and timetable
+│   ├── bookings/           # Bookings and payments
+│   ├── dashboard/          # Admin dashboard
+│   ├── learn/              # Lecture materials
+│   ├── teachers/           # Teacher directory and profiles
+│   ├── globals.css         # Global styling
+│   └── layout.js           # Root layout
+│
+├── components/             # Reusable UI components
+│
+├── lib/
+│   ├── auth.js             # Authentication
+│   ├── db.js               # JSON data storage
+│   ├── clash.js             # Schedule clash detection
+│   ├── refund.js            # Refund calculations
+│   ├── coupons.js           # Coupon validation
+│   ├── validate.js          # Form and API validation
+│   ├── csv.js               # CSV export
+│   └── data.js              # Application data
+│
+├── db/
+│   └── data.json            # Local application data
+│
+├── report/                  # Project documentation
+│
+├── middleware.js            # Role-based route protection
+├── package.json
+└── README.md
+```
+
+## 🔐 Authentication and Security
+
+- JWT-based authentication using `jose`.
+- Secure HTTP-only session cookies.
+- Password hashing using `bcryptjs`.
+- Role-based access for students, teachers and admins.
+- API-level authentication and authorization.
+- Server-side validation of booking prices, discounts and GST.
+
+## ⚠️ Known Limitations
+
+- **JSON storage:** Local JSON storage is suitable for demonstration and development, not multi-user production use.
+- **Vercel deployment:** Changes made in the live demo are stored separately in browser storage and are not shared between visitors.
+- **Simulated payments:** No real payment gateway is connected.
+- **Notifications:** Email and SMS notifications are not implemented.
+- **Demo credentials:** Public demo accounts are provided for testing. They should not be used for real deployments.
+
+## 🔮 Future Enhancements
+
+- Integrate PostgreSQL or another production database.
+- Add a real payment gateway such as Razorpay.
+- Implement email and SMS notifications.
+- Add editing and deletion of batches.
+- Improve waitlist management.
+- Allow students to convert free trials into regular bookings.
+
+## 📄 Documentation
+
+Project documentation, including the Software Requirements Specification (SRS) and Data Flow Diagrams (DFDs), is available in the `report/` folder.
+
+## 👩‍💻 Author
+
+**Anjali Barak**
+
+GitHub: https://github.com/Anjalibarak
+
+---
+
+**🎵 Melodia – Making Music Learning Management Easier!**
+
+⭐ If you like this project, consider giving it a star!
